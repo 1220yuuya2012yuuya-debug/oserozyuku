@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オセロ学習まんこツール v1.1（Book解析対応）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-icon"></span>
+    <span>オセロ学習ツール</span>
+    <span class="version-badge">v1.1</span>
+  </div>
+  <div class="header-right">
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="lesson">1. 授業</button>
+      <button class="tab-btn" data-tab="practice">2. 問題（演習）</button>
+      <button class="tab-btn" data-tab="play">3. 対戦</button>
+    </nav>
+    <button class="book-toggle-pill" id="btn-toggle-book-panel" title="Book読込・診断パネルを開閉">
+      <span>📖</span>
+      <span id="header-book-summary">Book: 未読込</span>
+      <span id="header-book-arrow">▲</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== BOOK LOADER & DIAGNOSTICS PANEL ==================== -->
+  <section class="book-panel" id="book-panel">
+    <div class="book-panel-head">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-weight:700;color:var(--accent);font-size:0.95rem;">📖 ローカル Book（book.dat）読込・診断</span>
+        <span class="diag-badge idle" id="book-status-badge">未読込</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-sm" id="btn-copy-diag" disabled>診断情報をコピー</button>
+        <button class="btn btn-sm btn-danger" id="btn-clear-book" disabled>解除・削除</button>
+        <button class="btn btn-sm" id="btn-collapse-book">折りたたむ</button>
+      </div>
+    </div>
+
+    <div class="book-panel-body">
+      <!-- 左：ファイル選択 & D&D -->
+      <div>
+        <div class="dropzone" id="book-dropzone">
+          <div class="dropzone-title">book.dat をここにドラッグ＆ドロップ</div>
+          <div class="dropzone-sub">file:// 直開きでも動作します（Edax互換 .dat / .book）</div>
+          <input type="file" id="book-file-input" accept=".dat,.book" style="display:none;">
+          <button class="btn btn-primary" id="btn-pick-book">book.dat を読み込む</button>
+        </div>
+
+        <div class="progress-wrap" id="book-progress-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;">
+            <span id="book-progress-text">読み込み中…</span>
+            <button class="btn btn-sm btn-danger" id="btn-abort-book">中止</button>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="book-progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="status-box warn" id="book-size-warn" style="display:none;margin-top:10px;font-size:0.8rem;"></div>
+      </div>
+
+      <!-- 右：診断情報 -->
+      <div class="diag-box">
+        <div class="diag-grid">
+          <div>
+            <span class="diag-label">ファイル名</span>
+            <span class="diag-val" id="diag-name">（未選択）</span>
+          </div>
+          <div>
+            <span class="diag-label">ファイルサイズ</span>
+            <span class="diag-val" id="diag-size">—</span>
+          </div>
+          <div>
+            <span class="diag-label">判定結果 / バージョン</span>
+            <span class="diag-val" id="diag-format">待機中</span>
+          </div>
+          <div>
+            <span class="diag-label">登録局面数 / 保存状態</span>
+            <span class="diag-val" id="diag-count">—</span>
+          </div>
+        </div>
+
+        <div class="status-box" id="diag-message" style="min-height:auto;padding:8px 10px;font-size:0.82rem;">
+          book.dat を選択すると、先頭64バイトの診断とEdaxバイナリ構造の厳格チェックを実行します。
+        </div>
+
+        <div style="margin-top:8px;">
+          <span class="diag-label">ファイル先頭64バイト（16進数ダンプ / ASCII）</span>
+          <pre class="hex-dump" id="diag-hexdump">（ファイル未選択）</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 1: 授業（Step 2：初級者向け） ==================== -->
+  <section id="tab-lesson" class="tab-panel active">
+
+    <!-- ビュー1：カリキュラム一覧（全9ブロック） -->
+    <div id="lesson-view-overview">
+      <div class="panel curr-header-panel">
+        <div class="panel-title" style="margin-bottom:8px;">
+          <span>Step 2：初級者向けカリキュラム（全9ブロック）</span>
+          <span class="version-badge" id="curr-progress-badge">進捗 0%</span>
+        </div>
+        <p class="curr-lead">「STEP 1 授業 → STEP 2 簡単な問題 → STEP 3 対戦」の順に進めて定着させます（各ステップは自由に移動できます）。</p>
+        <div class="curr-progress-bar-bg">
+          <div class="curr-progress-bar-fill" id="curr-progress-bar"></div>
+        </div>
+        <div class="curr-progress-meta" id="curr-progress-meta">単元 0 / 7 クリア ・ 演習 0 / 10 クリア</div>
+      </div>
+
+      <div class="curr-block-list" id="curr-block-list"></div>
+    </div>
+
+    <!-- ビュー2：スライド式 単元画面 -->
+    <div id="lesson-view-unit" style="display:none;">
+      <div class="lesson-subbar">
+        <button type="button" class="btn btn-sm" id="btn-unit-back">← カリキュラム一覧</button>
+        <div class="lesson-subbar-title">
+          <span class="version-badge" id="unit-code-badge">1-1</span>
+          <span id="unit-title"></span>
+        </div>
+        <a class="btn btn-sm btn-source" id="unit-source-link" href="#" target="_blank" rel="noopener noreferrer">元記事で確認 ↗</a>
+      </div>
+
+      <div class="two-col">
+        <!-- 左：連動盤面 または プレースホルダカード -->
+        <div>
+          <div id="unit-board-wrap" style="display:none;">
+            <div class="board-wrap">
+              <div class="board-grid-outer">
+                <div class="col-labels" id="unit-col-labels"></div>
+                <div class="row-labels" id="unit-row-labels"></div>
+                <div class="board" id="unit-board"></div>
+              </div>
+            </div>
+            <div class="lesson-board-bar">
+              <span class="lesson-mob-label" id="unit-mob-text">着手可能数 黒: 0 ／ 白: 0</span>
+              <button type="button" class="btn btn-sm" id="btn-unit-board-reset">盤面を初期状態に戻す</button>
+            </div>
+            <div class="status-box" id="unit-board-feedback" style="margin-top:8px;">盤面の合法手をタップして確認できます。</div>
+          </div>
+
+          <div class="board-placeholder" id="unit-board-placeholder">
+            <div class="placeholder-head">
+              <span class="placeholder-label">盤面図：元記事で確認／後から盤面データを追加できます</span>
+              <span class="turn-pill" id="unit-placeholder-turn" style="display:none;"></span>
+            </div>
+            <div class="placeholder-focus" id="unit-placeholder-focus" style="display:none;"></div>
+            <p class="placeholder-note">※このスライドにはまだ8×8盤面データが未登録です。元記事の盤面図を見ながら確認してください。</p>
+            <a class="btn btn-primary btn-sm" id="unit-placeholder-link" href="#" target="_blank" rel="noopener noreferrer">元記事で確認 ↗</a>
+          </div>
+        </div>
+
+        <!-- 右：スライドカード -->
+        <div class="panel">
+          <div class="slide-meta-row">
+            <span class="slide-counter" id="unit-slide-counter">1 / 1</span>
+            <div class="slide-dots" id="unit-slide-dots"></div>
+          </div>
+
+          <div class="card slide-card">
+            <h3 class="slide-heading" id="unit-card-heading"></h3>
+            <div class="slide-body" id="unit-card-body"></div>
+          </div>
+
+          <div class="slide-nav-row">
+            <button type="button" class="btn" id="btn-slide-prev">← 前へ</button>
+            <button type="button" class="btn" id="btn-unit-complete">クリアにする</button>
+            <button type="button" class="btn btn-primary" id="btn-slide-next">次へ →</button>
+          </div>
+
+          <div class="unit-footer-actions" id="unit-footer-actions"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 問題（演習） ==================== -->
+  <section id="tab-practice" class="tab-panel">
+    <div class="practice-mode-bar">
+      <button type="button" class="pill-btn active" id="btn-mode-step2">STEP 2：初級中割り・実践問題No.1（全10問）</button>
+      <button type="button" class="pill-btn" id="btn-mode-drill">復習：次の一手ドリル（Step 1・全5問）</button>
+    </div>
+
+    <!-- モードA：Step 2 演習問題画面（初級中割り・実践問題No.1：全10問） -->
+    <div id="practice-mode-step2">
+      <div class="lesson-subbar">
+        <button type="button" class="btn btn-sm" id="btn-practice-back">← カリキュラム一覧</button>
+        <div class="lesson-subbar-title">
+          <span class="version-badge" id="practice-progress-badge">クリア 0 / 10</span>
+          <span id="practice-title">初級中割り・実践問題No.1</span>
+        </div>
+        <a class="btn btn-sm btn-source" id="practice-source-link" href="#" target="_blank" rel="noopener noreferrer">元記事で確認 ↗</a>
+      </div>
+
+      <div class="item-nav" id="practice-nav"></div>
+
+      <div class="two-col">
+        <!-- 左：盤面 または プレースホルダカード -->
+        <div>
+          <div id="practice-board-wrap" style="display:none;">
+            <div class="board-wrap">
+              <div class="board-grid-outer">
+                <div class="col-labels" id="practice-col-labels"></div>
+                <div class="row-labels" id="practice-row-labels"></div>
+                <div class="board" id="practice-board"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="board-placeholder" id="practice-board-placeholder">
+            <div class="placeholder-head">
+              <span class="placeholder-label">盤面図：元記事で確認／後から盤面データを追加できます</span>
+              <span class="turn-pill" id="practice-placeholder-turn"></span>
+            </div>
+            <div class="placeholder-note-box" id="practice-placeholder-note" style="display:none;"></div>
+            <div class="placeholder-focus" id="practice-placeholder-focus" style="display:none;"></div>
+            <p class="placeholder-note">※元記事の盤面を見ながら最善手の座標を入力するか、「正解・解説を見る」で確認してください。</p>
+            <a class="btn btn-primary btn-sm" id="practice-placeholder-link" href="#" target="_blank" rel="noopener noreferrer">元記事で確認 ↗</a>
+          </div>
+        </div>
+
+        <!-- 右：回答・解説・自己採点 -->
+        <div class="panel">
+          <div class="card">
+            <div class="practice-q-head">
+              <h3 id="practice-q-title" style="font-size:1.05rem;color:var(--accent);"></h3>
+              <span class="turn-pill" id="practice-q-turn"></span>
+            </div>
+            <div class="practice-q-note" id="practice-q-note" style="display:none;"></div>
+            <p id="practice-q-prompt" style="font-size:0.9rem;color:var(--text-main);margin-top:6px;"></p>
+          </div>
+
+          <div class="practice-input-area" id="practice-input-area">
+            <input type="text" id="practice-coord-input" class="coord-input" placeholder="例: g6" maxlength="2" autocomplete="off" aria-label="解答座標">
+            <button type="button" class="btn btn-primary" id="btn-practice-check">座標で回答</button>
+            <button type="button" class="btn" id="btn-practice-reveal">正解・解説を見る</button>
+          </div>
+
+          <div class="status-box" id="practice-result">最善手の座標（例：g6）を入力するか、「正解・解説を見る」を押してください。</div>
+
+          <div class="control-row" style="margin-top:12px;">
+            <button type="button" class="btn" id="btn-practice-mark-clear">クリアとして記録</button>
+            <button type="button" class="btn" id="btn-practice-retry">やり直す</button>
+          </div>
+
+          <div class="slide-nav-row" style="margin-top:8px;">
+            <button type="button" class="btn" id="btn-practice-prev">← 前の問題</button>
+            <button type="button" class="btn btn-primary" id="btn-practice-next">次の問題 →</button>
+          </div>
+
+          <div class="cta-box" id="practice-cpu-cta">
+            <div class="cta-box-text">ブロック1の仕上げに、開放度と中割りを意識して対局しよう</div>
+            <button type="button" class="btn btn-primary btn-cta" id="btn-practice-to-cpu">STEP 3：CPUと対戦して試す</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- モードB：Step 1 次の一手ドリル（既存機能そのまま保持） -->
+    <div id="practice-mode-drill" style="display:none;">
+      <div class="two-col">
+        <div>
+          <div class="board-wrap">
+            <div class="board-grid-outer">
+              <div class="col-labels" id="drill-col-labels"></div>
+              <div class="row-labels" id="drill-row-labels"></div>
+              <div class="board" id="drill-board"></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span>すべての問題は<strong>黒番（あなた）</strong>です。最善と思う合法手をクリックしてください。</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span>次の一手ドリル（Step 1 対応）</span>
+            <span class="version-badge" id="drill-progress">正解 0 / 5</span>
+          </div>
+          <div class="item-nav" id="drill-nav"></div>
+
+          <div class="card">
+            <div style="font-size:0.78rem;color:var(--accent);font-weight:700;margin-bottom:4px;" id="drill-tag"></div>
+            <h3 id="drill-title" style="font-size:1.05rem;margin-bottom:8px;"></h3>
+            <p id="drill-question" style="font-size:0.92rem;"></p>
+          </div>
+
+          <div class="status-box" id="drill-result">盤面の合法手をクリックして解答してください。</div>
+
+          <div class="control-row" style="margin-top:12px;">
+            <button class="btn" id="btn-drill-hint">ヒントを見る</button>
+            <button class="btn" id="btn-drill-retry">やり直す</button>
+            <button class="btn btn-primary" id="btn-drill-next">次の問題へ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 対戦（CPU対戦） ==================== -->
+  <section id="tab-play" class="tab-panel">
+    <div class="goal-banner" id="play-goal-banner" style="display:none;">
+      <span id="play-goal-text"></span>
+      <button type="button" class="btn btn-sm" id="btn-dismiss-goal">消去</button>
+    </div>
+    <div class="two-col">
+      <!-- 左：盤面 -->
+      <div>
+        <div class="board-wrap">
+          <div class="board-grid-outer">
+            <div class="col-labels" id="play-col-labels"></div>
+            <div class="row-labels" id="play-row-labels"></div>
+            <div class="board" id="play-board"></div>
+          </div>
+        </div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background:#0ea5e9;border:1px solid #fde047"></span>📖 Book最善手</span>
+          <span><span class="legend-dot" style="background:#34d399"></span>📖 Book(+評価)</span>
+          <span><span class="legend-dot" style="background:#f87171"></span>📖 Book(-評価)</span>
+          <span><span class="legend-dot" style="background:#4ade80"></span>開放度 0〜2</span>
+          <span><span class="legend-dot" style="background:#facc15"></span>開放度 3〜5</span>
+          <span><span class="legend-dot" style="background:#f59e0b"></span>Cマス</span>
+          <span><span class="legend-dot" style="background:#ef4444"></span>Xマス</span>
+        </div>
+      </div>
+
+      <!-- 右：操作・学習アシスト -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>対局ステータス</span>
+          <span id="play-turn-label" style="font-size:0.85rem;color:var(--text-main);">黒番</span>
+        </div>
+
+        <div class="hud-grid">
+          <div class="player-box" id="box-black">
+            <div class="player-info">
+              <span class="mini-disc black"></span>
+              <div>
+                <div style="font-weight:700;font-size:0.9rem;" id="label-black">黒（あなた）</div>
+                <div style="font-size:0.75rem;color:var(--text-sub);">先手</div>
+              </div>
+            </div>
+            <div class="score-num" id="score-black">2</div>
+          </div>
+          <div class="player-box" id="box-white">
+            <div class="player-info">
+              <span class="mini-disc white"></span>
+              <div>
+                <div style="font-weight:700;font-size:0.9rem;" id="label-white">白（CPU）</div>
+                <div style="font-size:0.75rem;color:var(--text-sub);">後手</div>
+              </div>
+            </div>
+            <div class="score-num" id="score-white">2</div>
+          </div>
+        </div>
+
+        <div class="info-strip" id="play-book-box">
+          <span>📖 Book照合</span>
+          <strong id="play-book-text">Book未読込</strong>
+        </div>
+
+        <div class="info-strip" id="play-mobility-box">
+          <span>着手可能数（打てる場所）</span>
+          <span>黒: <strong class="mobility-val" id="mob-black">4</strong> ／ 白: <strong class="mobility-val" id="mob-white">4</strong></span>
+        </div>
+
+        <div class="status-box" id="play-status">あなた（黒）の番です。盤面の合法手をクリックしてください。</div>
+
+        <div class="card" style="margin-top:12px;">
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">対局設定・操作</div>
+          <div class="control-row">
+            <select id="cpu-level" class="ctrl-select" title="CPUの強さ">
+              <option value="1">CPU Lv1：多く取る初心者</option>
+              <option value="2" selected>CPU Lv2：隅と開放度を意識</option>
+              <option value="3">CPU Lv3：簡易先読み</option>
+            </select>
+            <select id="human-color" class="ctrl-select" title="自分の手番">
+              <option value="1" selected>あなた：黒（先手）</option>
+              <option value="2">あなた：白（後手）</option>
+            </select>
+          </div>
+          <div class="control-row" style="margin-bottom:0;">
+            <button class="btn" id="btn-undo">待った</button>
+            <button class="btn" id="btn-hint">ヒント</button>
+            <button class="btn btn-primary" id="btn-reset">リセット</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">学習アシスト（ON / OFF）</div>
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <span>Book評価値（📖 +/-石差）を表示</span>
+              <input type="checkbox" id="opt-book" checked>
+            </label>
+            <label class="toggle-item">
+              <span>参考値（簡易AI評価）を表示（Book未登録手）</span>
+              <input type="checkbox" id="opt-ai-ref">
+            </label>
+            <label class="toggle-item">
+              <span>合法手に「開放度」を表示</span>
+              <input type="checkbox" id="opt-liberty" checked>
+            </label>
+            <label class="toggle-item">
+              <span>自分と相手の「着手可能数」を表示</span>
+              <input type="checkbox" id="opt-mobility" checked>
+            </label>
+            <label class="toggle-item">
+              <span>危険マス（X・C）ガイドを表示</span>
+              <input type="checkbox" id="opt-danger" checked>
+            </label>
+          </div>
+          <p class="sub-note">※「📖」は読み込んだBookの石差（現在手番視点）。未登録の局面では推測表示を行いません。「参考値（簡易AI）」は内蔵JSロジックの目安です。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="data.js"></script>
+<script src="book.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

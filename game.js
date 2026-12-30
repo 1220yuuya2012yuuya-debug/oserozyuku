@@ -1,0 +1,1797 @@
+/* ============================================================================
+2. CORE LOGIC LAYER（純粋なオセロルールエンジン）
+   ============================================================================ */
+
+const DIRS = [
+  [-1, -1], [-1, 0], [-1, 1],
+  [ 0, -1],          [ 0, 1],
+  [ 1, -1], [ 1, 0], [ 1, 1]
+];
+
+const Othello = {
+  opponent(player) {
+    return player === BLACK ? WHITE : BLACK;
+  },
+
+  createInitialBoard() {
+    const b = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
+    b[3][3] = WHITE; b[3][4] = BLACK;
+    b[4][3] = BLACK; b[4][4] = WHITE;
+    return b;
+  },
+
+  parseBoard(rows) {
+    return rows.map(row =>
+      row.split("").map(ch => (ch === "B" ? BLACK : ch === "W" ? WHITE : EMPTY))
+    );
+  },
+
+  cloneBoard(board) {
+    return board.map(row => row.slice());
+  },
+
+  inBounds(r, c) {
+    return r >= 0 && r < 8 && c >= 0 && c < 8;
+  },
+
+  coordLabel(r, c) {
+    return "abcdefgh"[c] + (r + 1);
+  },
+
+  // 座標文字列（全角/大文字含む 例: "G6", "ｇ６"）→ [r, c] 変換
+  parseCoord(input) {
+    if (Array.isArray(input) && input.length === 2) {
+      const r = Number(input[0]);
+      const c = Number(input[1]);
+      return this.inBounds(r, c) ? [r, c] : null;
+    }
+    if (typeof input !== "string") return null;
+    const normalized = input
+      .trim()
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .toLowerCase();
+    if (!/^[a-h][1-8]$/.test(normalized)) return null;
+    const c = normalized.charCodeAt(0) - 97;
+    const r = Number(normalized[1]) - 1;
+    return [r, c];
+  },
+
+  // data.js の board（8x8文字列配列 / 数値配列）または moves（初期配置からの手順配列）を盤面へ展開
+  resolveBoardState(item) {
+    if (!item) return null;
+
+    if (Array.isArray(item.board) && item.board.length === 8) {
+      const board = typeof item.board[0] === "string"
+        ? this.parseBoard(item.board)
+        : this.cloneBoard(item.board);
+      const turn = item.turn === WHITE ? WHITE : BLACK;
+      return { board, turn };
+    }
+
+    if (Array.isArray(item.moves) && item.moves.length > 0) {
+      let board = this.createInitialBoard();
+      let cur = BLACK;
+      for (const mv of item.moves) {
+        const coord = this.parseCoord(mv);
+        if (!coord) return null;
+        let flips = this.getFlips(board, coord[0], coord[1], cur);
+        if (flips.length === 0) {
+          const opp = this.opponent(cur);
+          const oppFlips = this.getFlips(board, coord[0], coord[1], opp);
+          if (oppFlips.length === 0) return null;
+          cur = opp;
+          flips = oppFlips;
+        }
+        board = this.applyMove(board, coord[0], coord[1], cur, flips);
+        const next = this.opponent(cur);
+        if (this.getValidMoves(board, next).length > 0) {
+          cur = next;
+        } else if (this.getValidMoves(board, cur).length === 0) {
+          cur = EMPTY;
+        }
+      }
+      const turn = (item.turn === BLACK || item.turn === WHITE) ? item.turn : cur;
+      return { board, turn };
+    }
+
+    return null;
+  },
+
+  // highlights配列（["f7", ...] や [[r, c], ...]）を Set("r,c") に変換
+  toCoordKeySet(list) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const set = new Set();
+    for (const item of list) {
+      const coord = this.parseCoord(item);
+      if (coord) set.add(`${coord[0]},${coord[1]}`);
+    }
+    return set.size > 0 ? set : null;
+  },
+
+  getFlips(board, r, c, player) {
+    if (board[r][c] !== EMPTY) return [];
+    const opp = this.opponent(player);
+    const flips = [];
+
+    for (const [dr, dc] of DIRS) {
+      let nr = r + dr;
+      let nc = c + dc;
+      const line = [];
+      while (this.inBounds(nr, nc) && board[nr][nc] === opp) {
+        line.push([nr, nc]);
+        nr += dr;
+        nc += dc;
+      }
+      if (line.length > 0 && this.inBounds(nr, nc) && board[nr][nc] === player) {
+        for (const pos of line) flips.push(pos);
+      }
+    }
+    return flips;
+  },
+
+  getValidMoves(board, player) {
+    const moves = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (board[r][c] !== EMPTY) continue;
+        const flips = this.getFlips(board, r, c, player);
+        if (flips.length > 0) moves.push({ r, c, flips });
+      }
+    }
+    return moves;
+  },
+
+  applyMove(board, r, c, player, preFlips = null) {
+    const flips = preFlips || this.getFlips(board, r, c, player);
+    const next = this.cloneBoard(board);
+    next[r][c] = player;
+    for (const [fr, fc] of flips) next[fr][fc] = player;
+    return next;
+  },
+
+  calcLiberty(board, r, c, flips) {
+    let total = 0;
+    for (const [fr, fc] of flips) {
+      for (const [dr, dc] of DIRS) {
+        const nr = fr + dr;
+        const nc = fc + dc;
+        if (!this.inBounds(nr, nc)) continue;
+        if (nr === r && nc === c) continue;
+        if (board[nr][nc] === EMPTY) total++;
+      }
+    }
+    return total;
+  },
+
+  getDangerMap(board) {
+    const map = {};
+    for (const item of APP_CONFIG.corners) {
+      const [cr, cc] = item.corner;
+      if (board[cr][cc] !== EMPTY) continue;
+      map[`${item.x[0]},${item.x[1]}`] = "X";
+      for (const [cRow, cCol] of item.c) map[`${cRow},${cCol}`] = "C";
+    }
+    return map;
+  },
+
+  countDiscs(board) {
+    let black = 0, white = 0, empty = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (board[r][c] === BLACK) black++;
+        else if (board[r][c] === WHITE) white++;
+        else empty++;
+      }
+    }
+    return { black, white, empty };
+  },
+
+  // 2次元配列 → 手番視点ビットボード (player, opponent)
+  toBitboards(board, player) {
+    const opp = this.opponent(player);
+    let p = 0n, o = 0n;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = board[r][c];
+        if (cell === EMPTY) continue;
+        const bit = 1n << BigInt(r * 8 + c);
+        if (cell === player) p |= bit;
+        else if (cell === opp) o |= bit;
+      }
+    }
+    return { player: p, opponent: o };
+  }
+};
+
+/* ============================================================================
+4. AI ENGINE LAYER（CPU Lv1〜Lv3 & ヒント & 簡易AI参考値）
+   ============================================================================ */
+
+const OthelloAI = {
+  evaluateBoard(board, player) {
+    const opp = Othello.opponent(player);
+    const counts = Othello.countDiscs(board);
+    const myMoves = Othello.getValidMoves(board, player);
+    const oppMoves = Othello.getValidMoves(board, opp);
+
+    if (myMoves.length === 0 && oppMoves.length === 0) {
+      const diff = (player === BLACK ? counts.black - counts.white : counts.white - counts.black);
+      return diff * 1000;
+    }
+
+    const dangerMap = Othello.getDangerMap(board);
+    let posScore = 0;
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = board[r][c];
+        if (cell === EMPTY) continue;
+        let w = APP_CONFIG.posWeights[r][c];
+        if ((w === -45 || w === -25) && !dangerMap[`${r},${c}`]) w = 5;
+        posScore += (cell === player ? w : -w);
+      }
+    }
+
+    const mobilityScore = (myMoves.length - oppMoves.length) * 10;
+    const discDiff = player === BLACK ? counts.black - counts.white : counts.white - counts.black;
+    const discWeight = counts.empty <= 12 ? 8 : (counts.empty >= 44 ? -1.5 : 0);
+
+    return posScore + mobilityScore + discDiff * discWeight;
+  },
+
+  pickLv1(board, moves) {
+    let bestVal = -Infinity;
+    let bestList = [];
+    for (const m of moves) {
+      if (m.flips.length > bestVal) {
+        bestVal = m.flips.length;
+        bestList = [m];
+      } else if (m.flips.length === bestVal) {
+        bestList.push(m);
+      }
+    }
+    return bestList[Math.floor(Math.random() * bestList.length)];
+  },
+
+  pickLv2(board, player, moves) {
+    const dangerMap = Othello.getDangerMap(board);
+    const opp = Othello.opponent(player);
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+
+    for (const m of moves) {
+      const key = `${m.r},${m.c}`;
+      const lib = Othello.calcLiberty(board, m.r, m.c, m.flips);
+      const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
+      const oppMob = Othello.getValidMoves(next, opp).length;
+
+      let score = -lib * 6 - oppMob * 3;
+      if ((m.r === 0 || m.r === 7) && (m.c === 0 || m.c === 7)) score += 140;
+      else if (dangerMap[key] === "X") score -= 80;
+      else if (dangerMap[key] === "C") score -= 35;
+
+      score += Math.random() * 2;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  },
+
+  alphaBeta(board, depth, alpha, beta, current, rootPlayer) {
+    const moves = Othello.getValidMoves(board, current);
+    const opp = Othello.opponent(current);
+
+    if (depth === 0) return this.evaluateBoard(board, rootPlayer);
+
+    if (moves.length === 0) {
+      const oppMoves = Othello.getValidMoves(board, opp);
+      if (oppMoves.length === 0) return this.evaluateBoard(board, rootPlayer);
+      return this.alphaBeta(board, depth - 1, alpha, beta, opp, rootPlayer);
+    }
+
+    if (current === rootPlayer) {
+      let best = -Infinity;
+      for (const m of moves) {
+        const next = Othello.applyMove(board, m.r, m.c, current, m.flips);
+        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer);
+        if (val > best) best = val;
+        if (best > alpha) alpha = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const m of moves) {
+        const next = Othello.applyMove(board, m.r, m.c, current, m.flips);
+        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer);
+        if (val < best) best = val;
+        if (best < beta) beta = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+  },
+
+  pickLv3(board, player, moves) {
+    const counts = Othello.countDiscs(board);
+    const depth = counts.empty <= 10 ? 4 : 3;
+    const opp = Othello.opponent(player);
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+
+    for (const m of moves) {
+      const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
+      const libBonus = -Othello.calcLiberty(board, m.r, m.c, m.flips) * 0.8;
+      const val = this.alphaBeta(next, depth - 1, -Infinity, Infinity, opp, player) + libBonus;
+      if (val > bestScore) {
+        bestScore = val;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  },
+
+  chooseMove(board, player, level) {
+    const moves = Othello.getValidMoves(board, player);
+    if (moves.length === 0) return null;
+    if (level === 1) return this.pickLv1(board, moves);
+    if (level === 2) return this.pickLv2(board, player, moves);
+    return this.pickLv3(board, player, moves);
+  },
+
+  // 簡易AI参考値（Book未登録時にユーザーが明示ONにした場合のみ使用）
+  getReferenceScores(board, player, legalMoves) {
+    const opp = Othello.opponent(player);
+    const map = {};
+    for (const m of legalMoves) {
+      const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
+      const raw = this.alphaBeta(next, 1, -Infinity, Infinity, opp, player);
+      const scaled = Math.max(-99, Math.min(99, Math.round(raw / 15)));
+      map[`${m.r},${m.c}`] = scaled;
+    }
+    return map;
+  },
+
+  getHint(board, player) {
+    const moves = Othello.getValidMoves(board, player);
+    if (moves.length === 0) return null;
+
+    // Bookが有効で登録手があれば優先して提示
+    if (EdaxBookEngine.valid) {
+      const evalRes = EdaxBookEngine.evaluateLegalMoves(board, player, moves);
+      if (evalRes.hasAny) {
+        let bestMove = null;
+        let bestEntry = null;
+        for (const m of moves) {
+          const entry = evalRes.movesMap[`${m.r},${m.c}`];
+          if (!entry) continue;
+          if (!bestEntry || entry.score > bestEntry.score) {
+            bestMove = m;
+            bestEntry = entry;
+          }
+        }
+        if (bestMove && bestEntry) {
+          const lv = bestEntry.level > 0 ? ` / Lv${bestEntry.level}` : "";
+          return {
+            move: bestMove,
+            reason: `📖 Book最善手（評価値 ${formatSigned(bestEntry.score)}${lv}）です。`
+          };
+        }
+      }
+    }
+
+    const best = this.pickLv3(board, player, moves);
+    const lib = Othello.calcLiberty(board, best.r, best.c, best.flips);
+    const isCorner = (best.r === 0 || best.r === 7) && (best.c === 0 || best.c === 7);
+
+    let reason = `開放度 ${lib} でバランスが良い手です（簡易AI）。`;
+    if (isCorner) reason = "隅を確保できる絶好のチャンスです！";
+    else if (lib === 0) reason = "開放度0の「中割り」です。相手に新しい選択肢を与えません。";
+    else if (lib <= 2) reason = `開放度 ${lib} と低く、相手の手を広げにくい好手です（簡易AI）。`;
+
+    return { move: best, reason };
+  }
+};
+
+/* ============================================================================
+5. UI CONTROLLER LAYER（描画・Bookパネル・3タブ制御）
+   ============================================================================ */
+
+function switchTab(target) {
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === target);
+  });
+  document.querySelectorAll(".tab-panel").forEach(p => {
+    p.classList.toggle("active", p.id === `tab-${target}`);
+  });
+}
+
+function initBoardLabels(colId, rowId) {
+  const colEl = document.getElementById(colId);
+  const rowEl = document.getElementById(rowId);
+  if (colEl) colEl.innerHTML = "abcdefgh".split("").map(ch => `<div>${ch}</div>`).join("");
+  if (rowEl) rowEl.innerHTML = "12345678".split("").map(n => `<div>${n}</div>`).join("");
+}
+
+function renderBoardElement(containerId, board, options = {}) {
+  const {
+    moves = [],
+    showLiberty = false,
+    showDanger = false,
+    showBook = false,
+    bookEval = null,
+    showAiRef = false,
+    aiRefMap = null,
+    lastMove = null,
+    hintCoord = null,
+    goodSet = null,
+    badSet = null,
+    threatCoord = null,
+    onCellClick = null
+  } = options;
+
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = "";
+
+  const moveMap = {};
+  for (const m of moves) moveMap[`${m.r},${m.c}`] = m;
+  const dangerMap = showDanger ? Othello.getDangerMap(board) : {};
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const key = `${r},${c}`;
+      const cell = document.createElement("div");
+      cell.className = "cell";
+
+      const m = moveMap[key];
+      if (m) {
+        cell.classList.add("legal");
+        if (onCellClick) cell.addEventListener("click", () => onCellClick(m));
+      }
+
+      if (showDanger && board[r][c] === EMPTY && dangerMap[key]) {
+        cell.classList.add(dangerMap[key] === "X" ? "danger-x" : "danger-c");
+        const tag = document.createElement("span");
+        tag.className = "danger-tag";
+        tag.textContent = dangerMap[key];
+        cell.appendChild(tag);
+      }
+
+      if (lastMove && lastMove[0] === r && lastMove[1] === c) cell.classList.add("last-move");
+      if (hintCoord && hintCoord[0] === r && hintCoord[1] === c) cell.classList.add("hint-cell");
+      if (goodSet && goodSet.has(key)) cell.classList.add("good-mark");
+      if (badSet && badSet.has(key)) cell.classList.add("bad-mark");
+      if (threatCoord && threatCoord[0] === r && threatCoord[1] === c) cell.classList.add("threat-mark");
+
+      if (board[r][c] !== EMPTY) {
+        const disc = document.createElement("div");
+        disc.className = "disc " + (board[r][c] === BLACK ? "black" : "white");
+        cell.appendChild(disc);
+      } else if (m) {
+        const bookEntry = (showBook && bookEval && bookEval.movesMap) ? bookEval.movesMap[key] : null;
+        const lib = showLiberty ? Othello.calcLiberty(board, r, c, m.flips) : null;
+
+        if (bookEntry) {
+          const isBest = bookEntry.score === bookEval.bestScore;
+          const badge = document.createElement("div");
+          badge.className = "book-badge " + (
+            isBest ? "book-best" :
+            bookEntry.score > 0 ? "book-pos" :
+            bookEntry.score === 0 ? "book-zero" : "book-neg"
+          );
+          badge.textContent = formatSigned(bookEntry.score);
+          cell.title = `Book評価値: ${formatSigned(bookEntry.score)}石差` + (bookEntry.level > 0 ? ` (Lv${bookEntry.level})` : "");
+          cell.appendChild(badge);
+
+          if (showLiberty && lib !== null) {
+            const cornerLib = document.createElement("span");
+            cornerLib.className = "lib-corner " + (lib <= 2 ? "lib-low" : lib <= 5 ? "lib-mid" : "lib-high");
+            cornerLib.textContent = lib;
+            cell.appendChild(cornerLib);
+          }
+        } else if (showAiRef && aiRefMap && aiRefMap[key] !== undefined) {
+          const aiBadge = document.createElement("div");
+          aiBadge.className = "ai-ref-badge";
+          aiBadge.innerHTML = `<span class="ai-ref-tag">参考AI</span><span>${formatSigned(aiRefMap[key])}</span>`;
+          cell.title = `参考値（内蔵簡易AI目安）: ${formatSigned(aiRefMap[key])} ※Book未登録`;
+          cell.appendChild(aiBadge);
+
+          if (showLiberty && lib !== null) {
+            const cornerLib = document.createElement("span");
+            cornerLib.className = "lib-corner " + (lib <= 2 ? "lib-low" : lib <= 5 ? "lib-mid" : "lib-high");
+            cornerLib.textContent = lib;
+            cell.appendChild(cornerLib);
+          }
+        } else if (showLiberty && lib !== null) {
+          const badge = document.createElement("span");
+          badge.className = "liberty-badge " + (lib <= 2 ? "lib-low" : lib <= 5 ? "lib-mid" : "lib-high");
+          badge.textContent = lib;
+          cell.appendChild(badge);
+        } else {
+          const dot = document.createElement("div");
+          dot.className = "legal-dot";
+          cell.appendChild(dot);
+        }
+      }
+
+      container.appendChild(cell);
+    }
+  }
+}
+
+/* -------------------- TAB 1: 実戦コントローラ -------------------- */
+const PlayApp = {
+  board: Othello.createInitialBoard(),
+  turn: BLACK,
+  humanColor: BLACK,
+  cpuLevel: 2,
+  history: [],
+  lastMove: null,
+  hintCoord: null,
+  gameOver: false,
+  cpuTimer: null,
+
+  init() {
+    initBoardLabels("play-col-labels", "play-row-labels");
+
+    document.getElementById("cpu-level").addEventListener("change", e => {
+      this.cpuLevel = Number(e.target.value);
+    });
+    document.getElementById("human-color").addEventListener("change", e => {
+      this.humanColor = Number(e.target.value);
+      this.reset();
+    });
+    document.getElementById("btn-reset").addEventListener("click", () => this.reset());
+    document.getElementById("btn-undo").addEventListener("click", () => this.undo());
+    document.getElementById("btn-hint").addEventListener("click", () => this.showHint());
+
+    const dismissBtn = document.getElementById("btn-dismiss-goal");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => this.hideGoalBanner());
+    }
+
+    ["opt-book", "opt-ai-ref", "opt-liberty", "opt-mobility", "opt-danger"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => this.render());
+    });
+
+    this.reset();
+  },
+
+  showGoalBanner(text) {
+    const banner = document.getElementById("play-goal-banner");
+    const textEl = document.getElementById("play-goal-text");
+    if (!banner || !textEl) return;
+    textEl.textContent = text;
+    banner.style.display = "flex";
+  },
+
+  hideGoalBanner() {
+    const banner = document.getElementById("play-goal-banner");
+    if (banner) banner.style.display = "none";
+  },
+
+  // 授業タブの「CPUと対戦」ボタンから呼び出す
+  startPracticeSession(config) {
+    const level = (config && config.level) ? config.level : 2;
+    this.cpuLevel = level;
+    const lvSelect = document.getElementById("cpu-level");
+    if (lvSelect) lvSelect.value = String(level);
+
+    const optLib = document.getElementById("opt-liberty");
+    const optMob = document.getElementById("opt-mobility");
+    if (optLib && config && typeof config.showLiberty === "boolean") optLib.checked = config.showLiberty;
+    if (optMob && config && typeof config.showMobility === "boolean") optMob.checked = config.showMobility;
+
+    if (config && config.bannerText) {
+      this.showGoalBanner(config.bannerText);
+    }
+
+    switchTab("play");
+    this.reset();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  },
+
+  clearTimer() {
+    if (this.cpuTimer) {
+      clearTimeout(this.cpuTimer);
+      this.cpuTimer = null;
+    }
+  },
+
+  reset() {
+    this.clearTimer();
+    this.board = Othello.createInitialBoard();
+    this.turn = BLACK;
+    this.history = [];
+    this.lastMove = null;
+    this.hintCoord = null;
+    this.gameOver = false;
+
+    document.getElementById("label-black").textContent = this.humanColor === BLACK ? "黒（あなた）" : "黒（CPU）";
+    document.getElementById("label-white").textContent = this.humanColor === WHITE ? "白（あなた）" : "白（CPU）";
+
+    if (this.turn === this.humanColor) {
+      this.setStatus("あなたの番です。盤面の合法手をクリックしてください。");
+      this.render();
+    } else {
+      this.setStatus("CPU（黒）が考えています…");
+      this.render();
+      this.scheduleCpu();
+    }
+  },
+
+  setStatus(text, type = "") {
+    const el = document.getElementById("play-status");
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  handleHumanMove(move) {
+    if (this.gameOver || this.turn !== this.humanColor) return;
+    this.history.push({
+      board: Othello.cloneBoard(this.board),
+      turn: this.turn,
+      lastMove: this.lastMove ? [...this.lastMove] : null
+    });
+    this.executeMove(move);
+  },
+
+  executeMove(move) {
+    const mover = this.turn;
+    this.hintCoord = null;
+    this.board = Othello.applyMove(this.board, move.r, move.c, mover, move.flips);
+    this.lastMove = [move.r, move.c];
+
+    const nextPlayer = Othello.opponent(mover);
+    const nextMoves = Othello.getValidMoves(this.board, nextPlayer);
+    const curMoves = Othello.getValidMoves(this.board, mover);
+    const coord = Othello.coordLabel(move.r, move.c);
+    const moverName = mover === this.humanColor ? "あなた" : "CPU";
+
+    if (nextMoves.length > 0) {
+      this.turn = nextPlayer;
+      if (this.turn === this.humanColor) {
+        this.setStatus(`${moverName}が ${coord} に打ちました。あなたの番です。`);
+        this.render();
+      } else {
+        this.setStatus(`${moverName}が ${coord} に打ちました。CPUが考えています…`);
+        this.render();
+        this.scheduleCpu();
+      }
+    } else if (curMoves.length > 0) {
+      const passedName = nextPlayer === this.humanColor ? "あなた" : "CPU";
+      this.turn = mover;
+      if (this.turn === this.humanColor) {
+        this.setStatus(`${passedName}は打てる場所がないためパス！引き続きあなたの番です。`, "warn");
+        this.render();
+      } else {
+        this.setStatus(`${passedName}は打てる場所がないためパス！CPUの連続手番です…`, "warn");
+        this.render();
+        this.scheduleCpu();
+      }
+    } else {
+      this.gameOver = true;
+      const { black, white } = Othello.countDiscs(this.board);
+      const myCount = this.humanColor === BLACK ? black : white;
+      const cpuCount = this.humanColor === BLACK ? white : black;
+      let msg = `終局！ 黒 ${black} − 白 ${white}：`;
+      let type = "";
+      if (myCount > cpuCount) { msg += "あなたの勝ちです！"; type = "ok"; }
+      else if (myCount < cpuCount) { msg += "CPUの勝ちです。待ったやリセットで再挑戦できます。"; type = "ng"; }
+      else { msg += "引き分けです！"; type = "warn"; }
+      this.setStatus(msg, type);
+      this.render();
+    }
+  },
+
+  scheduleCpu() {
+    this.clearTimer();
+    this.cpuTimer = setTimeout(() => {
+      this.cpuTimer = null;
+      if (this.gameOver || this.turn === this.humanColor) return;
+      const move = OthelloAI.chooseMove(this.board, this.turn, this.cpuLevel);
+      if (move) this.executeMove(move);
+    }, 380);
+  },
+
+  undo() {
+    if (this.history.length === 0) return;
+    this.clearTimer();
+    const prev = this.history.pop();
+    this.board = prev.board;
+    this.turn = prev.turn;
+    this.lastMove = prev.lastMove;
+    this.hintCoord = null;
+    this.gameOver = false;
+    this.setStatus("1手戻しました（待った）。あなたの番です。");
+    this.render();
+  },
+
+  showHint() {
+    if (this.gameOver || this.turn !== this.humanColor) return;
+    const hint = OthelloAI.getHint(this.board, this.humanColor);
+    if (!hint) return;
+    this.hintCoord = [hint.move.r, hint.move.c];
+    const label = Othello.coordLabel(hint.move.r, hint.move.c);
+    this.setStatus(`ヒント：${label} がおすすめ — ${hint.reason}`, "ok");
+    this.render();
+  },
+
+  render() {
+    const showBook = document.getElementById("opt-book").checked;
+    const showAiRef = document.getElementById("opt-ai-ref").checked;
+    const showLib = document.getElementById("opt-liberty").checked;
+    const showMob = document.getElementById("opt-mobility").checked;
+    const showDanger = document.getElementById("opt-danger").checked;
+
+    const { black, white } = Othello.countDiscs(this.board);
+    const blackMoves = Othello.getValidMoves(this.board, BLACK);
+    const whiteMoves = Othello.getValidMoves(this.board, WHITE);
+
+    document.getElementById("score-black").textContent = black;
+    document.getElementById("score-white").textContent = white;
+    document.getElementById("mob-black").textContent = blackMoves.length;
+    document.getElementById("mob-white").textContent = whiteMoves.length;
+    document.getElementById("play-mobility-box").style.display = showMob ? "flex" : "none";
+
+    document.getElementById("box-black").classList.toggle("active-turn", !this.gameOver && this.turn === BLACK);
+    document.getElementById("box-white").classList.toggle("active-turn", !this.gameOver && this.turn === WHITE);
+    document.getElementById("play-turn-label").textContent = this.gameOver
+      ? "終局"
+      : (this.turn === BLACK ? "黒番" : "白番");
+
+    document.getElementById("btn-undo").disabled = this.history.length === 0;
+    document.getElementById("btn-hint").disabled = this.gameOver || this.turn !== this.humanColor;
+
+    const isHumanTurn = !this.gameOver && this.turn === this.humanColor;
+    const activeMoves = isHumanTurn ? (this.turn === BLACK ? blackMoves : whiteMoves) : [];
+
+    // Book評価値の照合
+    const bookBox = document.getElementById("play-book-box");
+    const bookText = document.getElementById("play-book-text");
+    let bookEval = null;
+
+    if (!EdaxBookEngine.valid) {
+      bookBox.className = "info-strip book-miss";
+      bookText.textContent = "Book未読込";
+    } else if (this.gameOver) {
+      bookBox.className = "info-strip book-miss";
+      bookText.textContent = "終局";
+    } else {
+      const turnMoves = this.turn === BLACK ? blackMoves : whiteMoves;
+      bookEval = EdaxBookEngine.evaluateLegalMoves(this.board, this.turn, turnMoves);
+      if (bookEval.hasAny) {
+        const hitKeys = Object.keys(bookEval.movesMap);
+        const bestCoords = turnMoves
+          .filter(m => bookEval.movesMap[`${m.r},${m.c}`]?.score === bookEval.bestScore)
+          .map(m => Othello.coordLabel(m.r, m.c))
+          .join("/");
+        const curLv = bookEval.currentHit && bookEval.currentHit.level > 0 ? ` / 局面Lv${bookEval.currentHit.level}` : "";
+        bookBox.className = "info-strip book-hit";
+        bookText.textContent = `登録あり（${hitKeys.length}/${turnMoves.length}手・最善 ${bestCoords}: ${formatSigned(bookEval.bestScore)}${curLv}）`;
+      } else {
+        bookBox.className = "info-strip book-miss";
+        bookText.textContent = "Book未登録（この局面の登録手なし）";
+      }
+    }
+
+    // 参考値（簡易AI）：ユーザーが明示的にONにしたときのみ計算
+    let aiRefMap = null;
+    if (showAiRef && isHumanTurn && activeMoves.length > 0) {
+      const missingMoves = activeMoves.filter(m => !(showBook && bookEval && bookEval.movesMap[`${m.r},${m.c}`]));
+      if (missingMoves.length > 0) {
+        aiRefMap = OthelloAI.getReferenceScores(this.board, this.turn, missingMoves);
+      }
+    }
+
+    renderBoardElement("play-board", this.board, {
+      moves: activeMoves,
+      showLiberty: showLib,
+      showDanger: showDanger,
+      showBook: showBook && EdaxBookEngine.valid,
+      bookEval: isHumanTurn ? bookEval : null,
+      showAiRef,
+      aiRefMap,
+      lastMove: this.lastMove,
+      hintCoord: this.hintCoord,
+      onCellClick: m => this.handleHumanMove(m)
+    });
+  }
+};
+
+/* -------------------- TAB 2: 授業コントローラ（Step 2：初級者向け） -------------------- */
+const LessonApp = {
+  view: "overview", // "overview" | "unit" | "practice"
+  activeBlockId: "block-1",
+  activeUnitIdx: 0,
+  activeSlideIdx: 0,
+  activePracticeIdx: 0,
+
+  // 単元スライドの連動盤面状態（board/moves 登録済みスライド用）
+  unitBoard: null,
+  unitTurn: BLACK,
+  unitLastMove: null,
+
+  // 演習問題の回答状態
+  practiceBoard: null,
+  practiceTurn: BLACK,
+  practiceAnswered: false,
+  practiceRevealed: false,
+  practiceLastMove: null,
+  practiceGoodSet: null,
+  practiceBadSet: null,
+
+  // 進捗データ（localStorage保存）
+  completedUnits: new Set(),
+  completedQuestions: new Set(),
+
+  init() {
+    initBoardLabels("unit-col-labels", "unit-row-labels");
+    initBoardLabels("practice-col-labels", "practice-row-labels");
+    this.loadProgress();
+    this.bindEvents();
+    this.setPracticeMode("step2");
+    this.loadPracticeQuestion(0);
+    this.showOverview();
+  },
+
+  loadProgress() {
+    this.completedUnits = new Set();
+    this.completedQuestions = new Set();
+    try {
+      const raw = localStorage.getItem(STEP2_CURRICULUM.storageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      if (Array.isArray(parsed.completedUnits)) {
+        parsed.completedUnits.forEach(id => {
+          if (typeof id === "string" && id) this.completedUnits.add(id);
+        });
+      }
+      if (Array.isArray(parsed.completedQuestions)) {
+        parsed.completedQuestions.forEach(id => {
+          if (typeof id === "string" && id) this.completedQuestions.add(id);
+        });
+      }
+    } catch (e) {
+      // 古いデータ破損やfile://でのstorage制限でもエラーにしない
+      this.completedUnits = new Set();
+      this.completedQuestions = new Set();
+    }
+  },
+
+  saveProgress() {
+    try {
+      const payload = {
+        version: 1,
+        completedUnits: Array.from(this.completedUnits),
+        completedQuestions: Array.from(this.completedQuestions)
+      };
+      localStorage.setItem(STEP2_CURRICULUM.storageKey, JSON.stringify(payload));
+    } catch (e) {
+      // 保存不可環境でもメモリ上で継続動作
+    }
+  },
+
+  getBlock(blockId) {
+    return STEP2_CURRICULUM.blocks.find(b => b.id === blockId) || STEP2_CURRICULUM.blocks[0];
+  },
+
+  bindEvents() {
+    // 単元画面
+    document.getElementById("btn-unit-back").addEventListener("click", () => this.showOverview());
+    document.getElementById("btn-slide-prev").addEventListener("click", () => this.prevSlide());
+    document.getElementById("btn-slide-next").addEventListener("click", () => this.nextSlide());
+    document.getElementById("btn-unit-complete").addEventListener("click", () => this.toggleCurrentUnitComplete());
+    document.getElementById("btn-unit-board-reset").addEventListener("click", () => this.resetUnitBoard());
+
+    // 演習画面
+    document.getElementById("btn-practice-back").addEventListener("click", () => this.showOverview());
+    document.getElementById("btn-practice-check").addEventListener("click", () => this.checkPracticeCoordInput());
+    document.getElementById("practice-coord-input").addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.checkPracticeCoordInput();
+      }
+    });
+    document.getElementById("btn-practice-reveal").addEventListener("click", () => this.revealPracticeAnswer());
+    document.getElementById("btn-practice-mark-clear").addEventListener("click", () => this.toggleCurrentQuestionClear());
+    document.getElementById("btn-practice-retry").addEventListener("click", () => this.loadPracticeQuestion(this.activePracticeIdx));
+    document.getElementById("btn-practice-prev").addEventListener("click", () => {
+      if (this.activePracticeIdx > 0) this.loadPracticeQuestion(this.activePracticeIdx - 1);
+    });
+    document.getElementById("btn-practice-next").addEventListener("click", () => {
+      const block = this.getBlock(this.activeBlockId);
+      const total = block && block.practice ? block.practice.questions.length : 0;
+      if (this.activePracticeIdx + 1 < total) {
+        this.loadPracticeQuestion(this.activePracticeIdx + 1);
+      } else if (block && block.cpuPractice) {
+        PlayApp.startPracticeSession(block.cpuPractice);
+      }
+    });
+    document.getElementById("btn-practice-to-cpu").addEventListener("click", () => {
+      const block = this.getBlock(this.activeBlockId);
+      if (block && block.cpuPractice) PlayApp.startPracticeSession(block.cpuPractice);
+    });
+
+    // 問題タブ内の切替（Step 2 実践問題 ／ Step 1 次の一手ドリル）
+    const btnModeStep2 = document.getElementById("btn-mode-step2");
+    const btnModeDrill = document.getElementById("btn-mode-drill");
+    if (btnModeStep2) btnModeStep2.addEventListener("click", () => this.setPracticeMode("step2"));
+    if (btnModeDrill) btnModeDrill.addEventListener("click", () => this.setPracticeMode("drill"));
+  },
+
+  setView(viewName) {
+    this.view = viewName;
+    const overviewEl = document.getElementById("lesson-view-overview");
+    const unitEl = document.getElementById("lesson-view-unit");
+    if (overviewEl) overviewEl.style.display = viewName === "overview" ? "block" : "none";
+    if (unitEl) unitEl.style.display = viewName === "unit" ? "block" : "none";
+  },
+
+  setPracticeMode(mode) {
+    const step2El = document.getElementById("practice-mode-step2");
+    const drillEl = document.getElementById("practice-mode-drill");
+    const btnStep2 = document.getElementById("btn-mode-step2");
+    const btnDrill = document.getElementById("btn-mode-drill");
+    const isStep2 = mode !== "drill";
+
+    if (step2El) step2El.style.display = isStep2 ? "block" : "none";
+    if (drillEl) drillEl.style.display = isStep2 ? "none" : "block";
+    if (btnStep2) btnStep2.classList.toggle("active", isStep2);
+    if (btnDrill) btnDrill.classList.toggle("active", !isStep2);
+  },
+
+  /* ---------- ビュー1：カリキュラム一覧 ---------- */
+  showOverview() {
+    switchTab("lesson");
+    this.setView("overview");
+    this.renderOverview();
+  },
+  /* ---------- ビュー1：カリキュラム一覧 ---------- */
+  showOverview() {
+    this.setView("overview");
+    this.renderOverview();
+  },
+
+  renderOverview() {
+    let totalUnits = 0;
+    let doneUnits = 0;
+    let totalQuestions = 0;
+    let doneQuestions = 0;
+
+    STEP2_CURRICULUM.blocks.forEach(block => {
+      if (block.status !== "ready") return;
+      totalUnits += block.units.length;
+      block.units.forEach(u => {
+        if (this.completedUnits.has(u.id)) doneUnits++;
+      });
+      if (block.practice && Array.isArray(block.practice.questions)) {
+        totalQuestions += block.practice.questions.length;
+        block.practice.questions.forEach(q => {
+          if (this.completedQuestions.has(q.id)) doneQuestions++;
+        });
+      }
+    });
+
+    const totalItems = totalUnits + totalQuestions;
+    const doneItems = doneUnits + doneQuestions;
+    const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+
+    document.getElementById("curr-progress-badge").textContent = `進捗 ${pct}%`;
+    document.getElementById("curr-progress-bar").style.width = `${pct}%`;
+    document.getElementById("curr-progress-meta").textContent =
+      `単元 ${doneUnits} / ${totalUnits} クリア ・ 演習 ${doneQuestions} / ${totalQuestions} クリア`;
+
+    const listEl = document.getElementById("curr-block-list");
+    listEl.innerHTML = "";
+
+    STEP2_CURRICULUM.blocks.forEach(block => {
+      const card = document.createElement("div");
+      card.className = "curr-block-card" + (block.status === "ready" ? "" : " is-coming-soon");
+
+      const head = document.createElement("div");
+      head.className = "curr-block-head";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "curr-block-title";
+      titleWrap.innerHTML = `<span class="curr-block-num">ブロック${block.number}</span><span>${this.escapeHtml(block.title)}</span>`;
+
+      const statusTag = document.createElement("span");
+      statusTag.className = "curr-status-tag" + (block.status === "ready" ? " ready" : "");
+      if (block.status === "ready") {
+        const bDoneU = block.units.filter(u => this.completedUnits.has(u.id)).length;
+        const bTotalQ = block.practice ? block.practice.questions.length : 0;
+        const bDoneQ = block.practice
+          ? block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length
+          : 0;
+        statusTag.textContent = `単元 ${bDoneU}/${block.units.length} ・ 演習 ${bDoneQ}/${bTotalQ}`;
+      } else {
+        statusTag.textContent = "準備中（次回追加予定）";
+      }
+
+      head.appendChild(titleWrap);
+      head.appendChild(statusTag);
+      card.appendChild(head);
+
+      const desc = document.createElement("p");
+      desc.className = "curr-block-desc";
+      desc.textContent = block.description;
+      card.appendChild(desc);
+
+      if (block.status === "ready") {
+        // STEP 1：授業
+        const step1 = document.createElement("div");
+        step1.className = "curr-step-section";
+        step1.innerHTML = `
+          <div class="curr-step-head">
+            <span class="step-label">STEP 1</span>
+            <span class="step-title">授業（単元 ${this.escapeHtml(block.units[0]?.code || "")} 〜 ${this.escapeHtml(block.units[block.units.length - 1]?.code || "")}）</span>
+          </div>
+        `;
+
+        const unitList = document.createElement("div");
+        unitList.className = "curr-unit-list";
+
+        block.units.forEach((unit, idx) => {
+          const isDone = this.completedUnits.has(unit.id);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "curr-unit-item" + (isDone ? " is-done" : "");
+          btn.innerHTML = `
+            <span class="curr-unit-left">
+              <span class="curr-check">${isDone ? "✓" : ""}</span>
+              <span class="curr-unit-code">${this.escapeHtml(unit.code)}</span>
+              <span class="curr-unit-name">${this.escapeHtml(unit.title)}</span>
+            </span>
+            <span class="curr-unit-meta">${unit.cards.length}枚 →</span>
+          `;
+          btn.addEventListener("click", () => this.openUnit(block.id, idx, 0));
+          unitList.appendChild(btn);
+        });
+        step1.appendChild(unitList);
+        card.appendChild(step1);
+
+        // STEP 2：簡単な問題
+        if (block.practice) {
+          const step2 = document.createElement("div");
+          step2.className = "curr-step-section";
+          step2.innerHTML = `
+            <div class="curr-step-head">
+              <span class="step-label step-2">STEP 2</span>
+              <span class="step-title">簡単な問題</span>
+            </div>
+          `;
+
+          const qTotal = block.practice.questions.length;
+          const qDone = block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length;
+          const allDone = qTotal > 0 && qDone === qTotal;
+          const pBtn = document.createElement("button");
+          pBtn.type = "button";
+          pBtn.className = "curr-unit-item is-practice" + (allDone ? " is-done" : "");
+          pBtn.innerHTML = `
+            <span class="curr-unit-left">
+              <span class="curr-check">${allDone ? "✓" : ""}</span>
+              <span class="curr-unit-code">演習</span>
+              <span class="curr-unit-name">${this.escapeHtml(block.practice.title)}（全${qTotal}問）</span>
+            </span>
+            <span class="curr-unit-meta">${qDone} / ${qTotal} クリア →</span>
+          `;
+          pBtn.addEventListener("click", () => this.openPractice(block.id, 0));
+          step2.appendChild(pBtn);
+          card.appendChild(step2);
+        }
+
+        // STEP 3：対戦
+        if (block.cpuPractice) {
+          const step3 = document.createElement("div");
+          step3.className = "curr-step-section";
+          step3.innerHTML = `
+            <div class="curr-step-head">
+              <span class="step-label step-3">STEP 3</span>
+              <span class="step-title">対戦</span>
+            </div>
+          `;
+
+          const cta = document.createElement("div");
+          cta.className = "cta-box";
+
+          const ctaText = document.createElement("div");
+          ctaText.className = "cta-box-text";
+          ctaText.textContent = block.cpuPractice.bannerText;
+
+          const ctaBtn = document.createElement("button");
+          ctaBtn.type = "button";
+          ctaBtn.className = "btn btn-primary btn-cta";
+          ctaBtn.textContent = block.cpuPractice.buttonLabel;
+          ctaBtn.addEventListener("click", () => PlayApp.startPracticeSession(block.cpuPractice));
+
+          cta.appendChild(ctaText);
+          cta.appendChild(ctaBtn);
+          step3.appendChild(cta);
+          card.appendChild(step3);
+        }
+      }
+
+      listEl.appendChild(card);
+    });
+  },
+
+  /* ---------- ビュー2：スライド式単元画面 ---------- */
+  openUnit(blockId, unitIdx, slideIdx = 0) {
+    this.activeBlockId = blockId;
+    this.activeUnitIdx = unitIdx;
+    this.activeSlideIdx = slideIdx;
+    switchTab("lesson");
+    this.setView("unit");
+    this.loadUnitSlide(slideIdx);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  },
+
+  getCurrentUnit() {
+    const block = this.getBlock(this.activeBlockId);
+    return block && block.units[this.activeUnitIdx] ? block.units[this.activeUnitIdx] : null;
+  },
+
+  loadUnitSlide(slideIdx) {
+    const unit = this.getCurrentUnit();
+    if (!unit) return;
+    this.activeSlideIdx = Math.max(0, Math.min(slideIdx, unit.cards.length - 1));
+    const card = unit.cards[this.activeSlideIdx];
+
+    // ヘッダー情報
+    document.getElementById("unit-code-badge").textContent = unit.code;
+    document.getElementById("unit-title").textContent = unit.title;
+    const srcLink = document.getElementById("unit-source-link");
+    srcLink.href = unit.sourceUrl;
+
+    // 連動盤面 または プレースホルダ
+    const resolved = Othello.resolveBoardState(card);
+    const boardWrap = document.getElementById("unit-board-wrap");
+    const placeholder = document.getElementById("unit-board-placeholder");
+
+    if (resolved) {
+      this.unitBoard = resolved.board;
+      this.unitTurn = resolved.turn;
+      this.unitLastMove = null;
+      boardWrap.style.display = "block";
+      placeholder.style.display = "none";
+      this.setUnitBoardFeedback("盤面の合法手をタップして動きと開放度を確認できます。");
+      this.renderUnitBoard(card);
+    } else {
+      this.unitBoard = null;
+      this.unitLastMove = null;
+      boardWrap.style.display = "none";
+      placeholder.style.display = "flex";
+
+      const turnEl = document.getElementById("unit-placeholder-turn");
+      if (card.turn === BLACK || card.turn === WHITE) {
+        turnEl.style.display = "inline-flex";
+        turnEl.className = "turn-pill " + (card.turn === BLACK ? "black" : "white");
+        turnEl.textContent = card.turn === BLACK ? "黒番" : "白番";
+      } else {
+        turnEl.style.display = "none";
+      }
+
+      const focusEl = document.getElementById("unit-placeholder-focus");
+      const focusStr = card.focusText
+        ? card.focusText
+        : (Array.isArray(card.highlightCoords) && card.highlightCoords.length > 0
+          ? `注目: ${card.highlightCoords.join("、")}`
+          : "");
+      if (focusStr) {
+        focusEl.style.display = "block";
+        focusEl.textContent = focusStr;
+      } else {
+        focusEl.style.display = "none";
+      }
+
+      document.getElementById("unit-placeholder-link").href = unit.sourceUrl;
+    }
+
+    // スライド枚数・ドット
+    document.getElementById("unit-slide-counter").textContent =
+      `カード ${this.activeSlideIdx + 1} / ${unit.cards.length}`;
+
+    const dotsEl = document.getElementById("unit-slide-dots");
+    dotsEl.innerHTML = "";
+    unit.cards.forEach((c, idx) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "slide-dot" + (idx === this.activeSlideIdx ? " active" : "");
+      dot.setAttribute("aria-label", `カード ${idx + 1}`);
+      dot.addEventListener("click", () => this.loadUnitSlide(idx));
+      dotsEl.appendChild(dot);
+    });
+
+    // カード本文（collapsible対応）
+    const headingEl = document.getElementById("unit-card-heading");
+    const bodyEl = document.getElementById("unit-card-body");
+    headingEl.textContent = card.heading;
+    bodyEl.innerHTML = "";
+
+    const contentFragment = this.buildSlideContentElement(card);
+    if (card.collapsible) {
+      const details = document.createElement("details");
+      details.className = "slide-details";
+      const summary = document.createElement("summary");
+      summary.textContent = card.collapsibleTitle || `${card.heading}（クリックで開閉）`;
+      const inner = document.createElement("div");
+      inner.className = "slide-details-body";
+      inner.appendChild(contentFragment);
+      details.appendChild(summary);
+      details.appendChild(inner);
+      bodyEl.appendChild(details);
+    } else {
+      bodyEl.appendChild(contentFragment);
+    }
+
+    // ナビボタン状態
+    const prevBtn = document.getElementById("btn-slide-prev");
+    const nextBtn = document.getElementById("btn-slide-next");
+    const compBtn = document.getElementById("btn-unit-complete");
+    const isLastSlide = this.activeSlideIdx === unit.cards.length - 1;
+    const isDone = this.completedUnits.has(unit.id);
+
+    prevBtn.disabled = this.activeSlideIdx === 0;
+    compBtn.textContent = isDone ? "✓ クリア済み" : "クリアにする";
+    compBtn.className = isDone ? "btn btn-primary" : "btn";
+
+    const block = this.getBlock(this.activeBlockId);
+    const hasNextUnit = this.activeUnitIdx + 1 < block.units.length;
+
+    if (!isLastSlide) {
+      nextBtn.textContent = "次へ →";
+    } else if (hasNextUnit) {
+      nextBtn.textContent = `クリアして ${block.units[this.activeUnitIdx + 1].code} へ →`;
+    } else if (block.practice) {
+      nextBtn.textContent = "STEP 2：簡単な問題へ進む";
+    } else {
+      nextBtn.textContent = "クリアして一覧へ";
+    }
+
+    // 最終スライドからは直接CPU対戦へ飛ばさず、STEP 2（簡単な問題）へ誘導する
+    const footerEl = document.getElementById("unit-footer-actions");
+    footerEl.innerHTML = "";
+  },
+
+  buildSlideContentElement(card) {
+    const wrap = document.createElement("div");
+    if (card.body) {
+      const p = document.createElement("p");
+      p.textContent = card.body;
+      wrap.appendChild(p);
+    }
+    if (Array.isArray(card.bullets) && card.bullets.length > 0) {
+      const listEl = document.createElement(card.listType === "ol" ? "ol" : "ul");
+      listEl.className = "slide-list";
+      card.bullets.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        listEl.appendChild(li);
+      });
+      wrap.appendChild(listEl);
+    }
+    return wrap;
+  },
+
+  prevSlide() {
+    if (this.activeSlideIdx > 0) {
+      this.loadUnitSlide(this.activeSlideIdx - 1);
+    }
+  },
+
+  nextSlide() {
+    const unit = this.getCurrentUnit();
+    if (!unit) return;
+    if (this.activeSlideIdx + 1 < unit.cards.length) {
+      this.loadUnitSlide(this.activeSlideIdx + 1);
+      return;
+    }
+
+    // 最終スライド到達時は単元をクリア扱いにして次へ進む
+    this.completedUnits.add(unit.id);
+    this.saveProgress();
+
+    const block = this.getBlock(this.activeBlockId);
+    if (this.activeUnitIdx + 1 < block.units.length) {
+      this.openUnit(this.activeBlockId, this.activeUnitIdx + 1, 0);
+    } else if (block.practice) {
+      this.openPractice(this.activeBlockId, 0);
+    } else {
+      this.showOverview();
+    }
+  },
+
+  toggleCurrentUnitComplete() {
+    const unit = this.getCurrentUnit();
+    if (!unit) return;
+    if (this.completedUnits.has(unit.id)) {
+      this.completedUnits.delete(unit.id);
+    } else {
+      this.completedUnits.add(unit.id);
+    }
+    this.saveProgress();
+    this.loadUnitSlide(this.activeSlideIdx);
+  },
+
+  resetUnitBoard() {
+    const unit = this.getCurrentUnit();
+    if (!unit) return;
+    const card = unit.cards[this.activeSlideIdx];
+    const resolved = Othello.resolveBoardState(card);
+    if (!resolved) return;
+    this.unitBoard = resolved.board;
+    this.unitTurn = resolved.turn;
+    this.unitLastMove = null;
+    this.setUnitBoardFeedback("盤面を初期状態に戻しました。");
+    this.renderUnitBoard(card);
+  },
+
+  setUnitBoardFeedback(text, type = "") {
+    const el = document.getElementById("unit-board-feedback");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  handleUnitBoardMove(move) {
+    if (!this.unitBoard) return;
+    const unit = this.getCurrentUnit();
+    const card = unit ? unit.cards[this.activeSlideIdx] : null;
+    const lib = Othello.calcLiberty(this.unitBoard, move.r, move.c, move.flips);
+    const label = Othello.coordLabel(move.r, move.c);
+
+    this.unitBoard = Othello.applyMove(this.unitBoard, move.r, move.c, this.unitTurn, move.flips);
+    this.unitLastMove = [move.r, move.c];
+
+    const next = Othello.opponent(this.unitTurn);
+    const nextMoves = Othello.getValidMoves(this.unitBoard, next);
+    const curMoves = Othello.getValidMoves(this.unitBoard, this.unitTurn);
+    this.unitTurn = nextMoves.length > 0 ? next : (curMoves.length > 0 ? this.unitTurn : EMPTY);
+
+    this.setUnitBoardFeedback(
+      `${label} に打ちました（返した石: ${move.flips.length}枚 / 開放度: ${lib}）。「盤面を初期状態に戻す」で何度でも試せます。`
+    );
+    this.renderUnitBoard(card);
+  },
+
+  renderUnitBoard(card) {
+    if (!this.unitBoard) return;
+    const blackMoves = Othello.getValidMoves(this.unitBoard, BLACK);
+    const whiteMoves = Othello.getValidMoves(this.unitBoard, WHITE);
+    document.getElementById("unit-mob-text").textContent =
+      `着手可能数 黒: ${blackMoves.length} ／ 白: ${whiteMoves.length}`;
+
+    const activeMoves = this.unitTurn === BLACK ? blackMoves : (this.unitTurn === WHITE ? whiteMoves : []);
+    const showMarks = this.unitLastMove === null && card && card.highlights;
+    const goodSet = showMarks ? Othello.toCoordKeySet(card.highlights.good) : null;
+    const badSet = showMarks ? Othello.toCoordKeySet(card.highlights.bad) : null;
+    const threatCoord = (showMarks && card.highlights.threat)
+      ? Othello.parseCoord(Array.isArray(card.highlights.threat) ? card.highlights.threat[0] : card.highlights.threat)
+      : null;
+
+    renderBoardElement("unit-board", this.unitBoard, {
+      moves: activeMoves,
+      showLiberty: true,
+      showDanger: true,
+      lastMove: this.unitLastMove,
+      goodSet,
+      badSet,
+      threatCoord,
+      onCellClick: m => this.handleUnitBoardMove(m)
+    });
+  },
+
+  /* ---------- ビュー3：演習問題画面 ---------- */
+  openPractice(blockId, qIdx = 0) {
+    this.activeBlockId = blockId;
+    this.activePracticeIdx = qIdx;
+    switchTab("practice");
+    this.setPracticeMode("step2");
+    this.loadPracticeQuestion(qIdx);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  },
+
+  getCurrentPractice() {
+    const block = this.getBlock(this.activeBlockId);
+    return block ? block.practice : null;
+  },
+
+  getAnswerCoords(question) {
+    const list = Array.isArray(question.answers)
+      ? question.answers
+      : (question.answer ? [question.answer] : []);
+    return list.map(a => Othello.parseCoord(a)).filter(Boolean);
+  },
+
+  buildPracticeNav() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const nav = document.getElementById("practice-nav");
+    nav.innerHTML = "";
+
+    let clearedCount = 0;
+    practice.questions.forEach((q, idx) => {
+      const isDone = this.completedQuestions.has(q.id);
+      if (isDone) clearedCount++;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pill-btn";
+      if (idx === this.activePracticeIdx) btn.classList.add("active");
+      if (isDone) btn.classList.add("solved");
+      btn.textContent = `${q.code}` + (isDone ? " ✓" : "");
+      btn.addEventListener("click", () => this.loadPracticeQuestion(idx));
+      nav.appendChild(btn);
+    });
+
+    document.getElementById("practice-progress-badge").textContent =
+      `クリア ${clearedCount} / ${practice.questions.length}`;
+  },
+
+  loadPracticeQuestion(qIdx) {
+    const practice = this.getCurrentPractice();
+    if (!practice || !practice.questions[qIdx]) return;
+
+    this.activePracticeIdx = qIdx;
+    const q = practice.questions[qIdx];
+
+    this.practiceAnswered = false;
+    this.practiceRevealed = false;
+    this.practiceLastMove = null;
+    this.practiceGoodSet = null;
+    this.practiceBadSet = null;
+
+    document.getElementById("practice-title").textContent = practice.title;
+    document.getElementById("practice-source-link").href = practice.sourceUrl;
+    document.getElementById("practice-placeholder-link").href = practice.sourceUrl;
+
+    // 問題ヘッダー
+    document.getElementById("practice-q-title").textContent = q.title;
+    const turnText = q.turn === BLACK ? "黒番" : "白番";
+    const turnClass = "turn-pill " + (q.turn === BLACK ? "black" : "white");
+
+    const qTurnEl = document.getElementById("practice-q-turn");
+    qTurnEl.textContent = turnText;
+    qTurnEl.className = turnClass;
+
+    const qNoteEl = document.getElementById("practice-q-note");
+    if (q.note) {
+      qNoteEl.style.display = "block";
+      qNoteEl.textContent = `前提：${q.note}`;
+    } else {
+      qNoteEl.style.display = "none";
+    }
+
+    // 盤面の有無でタップ回答 / 座標入力モードを自動切替
+    const resolved = Othello.resolveBoardState(q);
+    const boardWrap = document.getElementById("practice-board-wrap");
+    const placeholder = document.getElementById("practice-board-placeholder");
+    const coordInput = document.getElementById("practice-coord-input");
+    const checkBtn = document.getElementById("btn-practice-check");
+
+    coordInput.value = "";
+
+    if (resolved) {
+      this.practiceBoard = resolved.board;
+      this.practiceTurn = resolved.turn;
+      boardWrap.style.display = "block";
+      placeholder.style.display = "none";
+      coordInput.style.display = "none";
+      checkBtn.style.display = "none";
+      document.getElementById("practice-q-prompt").textContent =
+        `${turnText}です。最善と思う合法手を盤面でタップしてください。`;
+      this.setPracticeResult("盤面の合法手をタップして解答するか、「正解・解説を見る」で確認できます。");
+      this.renderPracticeBoard();
+    } else {
+      this.practiceBoard = null;
+      boardWrap.style.display = "none";
+      placeholder.style.display = "flex";
+      coordInput.style.display = "inline-block";
+      checkBtn.style.display = "inline-block";
+
+      const phTurn = document.getElementById("practice-placeholder-turn");
+      phTurn.textContent = turnText;
+      phTurn.className = turnClass;
+
+      const phNote = document.getElementById("practice-placeholder-note");
+      if (q.note) {
+        phNote.style.display = "block";
+        phNote.textContent = `前提：${q.note}`;
+      } else {
+        phNote.style.display = "none";
+      }
+
+      // 未回答時は答えネタバレ防止のため注目座標を隠す
+      const phFocus = document.getElementById("practice-placeholder-focus");
+      phFocus.style.display = "none";
+      phFocus.textContent = "";
+
+      document.getElementById("practice-q-prompt").textContent =
+        `元記事の「${q.title}」を確認し、${turnText}の最善手の座標を入力してください。`;
+      this.setPracticeResult("最善手の座標（例：g6）を入力するか、「正解・解説を見る」を押してください。");
+    }
+
+    const prevBtn = document.getElementById("btn-practice-prev");
+    const nextBtn = document.getElementById("btn-practice-next");
+    const isLastQuestion = qIdx >= practice.questions.length - 1;
+
+    prevBtn.disabled = qIdx === 0;
+    nextBtn.disabled = false;
+    nextBtn.textContent = isLastQuestion ? "STEP 3：CPUと対戦して試す" : "次の問題 →";
+
+    this.updatePracticeClearButton();
+    this.buildPracticeNav();
+  },
+
+  updatePracticeClearButton() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    const isDone = this.completedQuestions.has(q.id);
+    const btn = document.getElementById("btn-practice-mark-clear");
+    btn.textContent = isDone ? "✓ クリア済み（解除する）" : "クリアとして記録";
+    btn.className = isDone ? "btn btn-primary" : "btn";
+  },
+
+  showPracticePlaceholderFocus(q) {
+    const phFocus = document.getElementById("practice-placeholder-focus");
+    if (!phFocus) return;
+    if (Array.isArray(q.highlightCoords) && q.highlightCoords.length > 0) {
+      phFocus.style.display = "block";
+      phFocus.textContent = `解説の注目座標: ${q.highlightCoords.join("・")}`;
+    }
+  },
+
+  setPracticeResult(text, type = "") {
+    const el = document.getElementById("practice-result");
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  checkPracticeCoordInput() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    const inputEl = document.getElementById("practice-coord-input");
+    const parsed = Othello.parseCoord(inputEl.value);
+
+    if (!parsed) {
+      this.setPracticeResult("座標は a1〜h8 の2文字（例：g6）で入力してください。", "warn");
+      return;
+    }
+
+    const picked = Othello.coordLabel(parsed[0], parsed[1]);
+    const answers = this.getAnswerCoords(q);
+    const answerLabels = answers.map(([r, c]) => Othello.coordLabel(r, c)).join(" / ");
+    const isCorrect = answers.some(([r, c]) => r === parsed[0] && c === parsed[1]);
+
+    this.practiceAnswered = true;
+    this.practiceRevealed = true;
+    this.showPracticePlaceholderFocus(q);
+
+    if (isCorrect) {
+      this.completedQuestions.add(q.id);
+      this.saveProgress();
+      this.setPracticeResult(`正解！（${picked}） ${q.explanation}`, "ok");
+    } else {
+      this.setPracticeResult(`惜しい！（入力：${picked} ／ 正解：${answerLabels}） ${q.explanation}`, "ng");
+    }
+
+    this.updatePracticeClearButton();
+    this.buildPracticeNav();
+  },
+
+  handlePracticeBoardAnswer(move) {
+    if (this.practiceAnswered || !this.practiceBoard) return;
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    const answers = this.getAnswerCoords(q);
+    const answerLabels = answers.map(([r, c]) => Othello.coordLabel(r, c)).join(" / ");
+    const picked = Othello.coordLabel(move.r, move.c);
+    const isCorrect = answers.some(([r, c]) => r === move.r && c === move.c);
+
+    this.practiceAnswered = true;
+    this.practiceRevealed = true;
+    this.practiceBoard = Othello.applyMove(this.practiceBoard, move.r, move.c, this.practiceTurn, move.flips);
+    this.practiceLastMove = [move.r, move.c];
+    this.practiceGoodSet = new Set(answers.map(([r, c]) => `${r},${c}`));
+
+    if (isCorrect) {
+      this.completedQuestions.add(q.id);
+      this.saveProgress();
+      this.practiceBadSet = null;
+      this.setPracticeResult(`正解！（${picked}） ${q.explanation}`, "ok");
+    } else {
+      this.practiceBadSet = new Set([`${move.r},${move.c}`]);
+      this.setPracticeResult(`惜しい！（選択：${picked} ／ 正解：${answerLabels}） ${q.explanation}`, "ng");
+    }
+
+    this.updatePracticeClearButton();
+    this.buildPracticeNav();
+    this.renderPracticeBoard();
+  },
+
+  revealPracticeAnswer() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    const answers = this.getAnswerCoords(q);
+    const answerLabels = answers.map(([r, c]) => Othello.coordLabel(r, c)).join(" / ");
+
+    this.practiceRevealed = true;
+    this.showPracticePlaceholderFocus(q);
+
+    if (this.practiceBoard) {
+      this.practiceGoodSet = new Set(answers.map(([r, c]) => `${r},${c}`));
+      this.renderPracticeBoard();
+    }
+
+    this.setPracticeResult(
+      `正解：${answerLabels} — ${q.explanation}（確認できたら「クリアとして記録」を押せます）`,
+      "ok"
+    );
+  },
+
+  toggleCurrentQuestionClear() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    if (this.completedQuestions.has(q.id)) {
+      this.completedQuestions.delete(q.id);
+    } else {
+      this.completedQuestions.add(q.id);
+    }
+    this.saveProgress();
+    this.updatePracticeClearButton();
+    this.buildPracticeNav();
+  },
+
+  renderPracticeBoard() {
+    if (!this.practiceBoard) return;
+    const moves = this.practiceAnswered ? [] : Othello.getValidMoves(this.practiceBoard, this.practiceTurn);
+    renderBoardElement("practice-board", this.practiceBoard, {
+      moves,
+      showLiberty: false,
+      showDanger: true,
+      lastMove: this.practiceLastMove,
+      goodSet: this.practiceGoodSet,
+      badSet: this.practiceBadSet,
+      onCellClick: m => this.handlePracticeBoardAnswer(m)
+    });
+  },
+
+  escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+};
+
+/* -------------------- TAB 3: 次の一手ドリルコントローラ -------------------- */
+const DrillApp = {
+  currentIdx: 0,
+  board: null,
+  answered: false,
+  solvedIds: new Set(),
+  lastMove: null,
+  goodSet: null,
+  badSet: null,
+
+  init() {
+    initBoardLabels("drill-col-labels", "drill-row-labels");
+    document.getElementById("btn-drill-hint").addEventListener("click", () => this.showHint());
+    document.getElementById("btn-drill-retry").addEventListener("click", () => this.loadDrill(this.currentIdx));
+    document.getElementById("btn-drill-next").addEventListener("click", () => {
+      this.loadDrill((this.currentIdx + 1) % DRILLS_DATA.length);
+    });
+    this.buildNav();
+    this.loadDrill(0);
+  },
+
+  buildNav() {
+    const nav = document.getElementById("drill-nav");
+    nav.innerHTML = "";
+    DRILLS_DATA.forEach((d, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "pill-btn";
+      if (idx === this.currentIdx) btn.classList.add("active");
+      if (this.solvedIds.has(d.id)) btn.classList.add("solved");
+      btn.textContent = `Q${idx + 1}` + (this.solvedIds.has(d.id) ? " ✓" : "");
+      btn.addEventListener("click", () => this.loadDrill(idx));
+      nav.appendChild(btn);
+    });
+    document.getElementById("drill-progress").textContent =
+      `正解 ${this.solvedIds.size} / ${DRILLS_DATA.length}`;
+  },
+
+  loadDrill(idx) {
+    this.currentIdx = idx;
+    const d = DRILLS_DATA[idx];
+    this.board = Othello.parseBoard(d.board);
+    this.answered = false;
+    this.lastMove = null;
+    this.goodSet = null;
+    this.badSet = null;
+
+    document.getElementById("drill-tag").textContent = d.tag;
+    document.getElementById("drill-title").textContent = d.title;
+    document.getElementById("drill-question").textContent = d.question;
+
+    this.setResult("盤面の合法手をクリックして解答してください。");
+    this.buildNav();
+    this.render();
+  },
+
+  setResult(text, type = "") {
+    const el = document.getElementById("drill-result");
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  showHint() {
+    const d = DRILLS_DATA[this.currentIdx];
+    this.setResult(`ヒント：${d.hint}`, "warn");
+  },
+
+  handleAnswer(move) {
+    if (this.answered) return;
+    const d = DRILLS_DATA[this.currentIdx];
+    const isCorrect = d.answers.some(([r, c]) => r === move.r && c === move.c);
+    const picked = Othello.coordLabel(move.r, move.c);
+
+    this.answered = true;
+    this.board = Othello.applyMove(this.board, move.r, move.c, d.turn, move.flips);
+    this.lastMove = [move.r, move.c];
+    this.goodSet = new Set(d.answers.map(([r, c]) => `${r},${c}`));
+
+    if (isCorrect) {
+      this.solvedIds.add(d.id);
+      this.badSet = null;
+      this.setResult(`正解！（${picked}） ${d.explanation}`, "ok");
+    } else {
+      this.badSet = new Set([`${move.r},${move.c}`]);
+      this.setResult(`惜しい！（選択：${picked}） ${d.explanation}`, "ng");
+    }
+
+    this.buildNav();
+    this.render();
+  },
+
+  render() {
+    const d = DRILLS_DATA[this.currentIdx];
+    const moves = this.answered ? [] : Othello.getValidMoves(this.board, d.turn);
+
+    renderBoardElement("drill-board", this.board, {
+      moves,
+      showLiberty: false,
+      showDanger: true,
+      lastMove: this.lastMove,
+      goodSet: this.goodSet,
+      badSet: this.badSet,
+      onCellClick: m => this.handleAnswer(m)
+    });
+  }
+};
+
+/* -------------------- タブ切り替え・初期化 -------------------- */
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.tab;
+    switchTab(target);
+    if (target === "lesson" && LessonApp.view === "overview") {
+      LessonApp.renderOverview();
+    }
+  });
+});
+
+PlayApp.init();
+LessonApp.init();
+DrillApp.init();
+BookPanelUI.init();
