@@ -530,7 +530,7 @@ const OthelloAI = {
 };
 
 /* ============================================================================
-5. UI CONTROLLER LAYER（描画・ホーム・ドロワー・用語集・学習の記録・タブ制御）
+5. UI CONTROLLER LAYER（描画・ホーム・ドロワー・用語集・学習の記録・画面制御）
    ============================================================================ */
 
 /* -------------------- 初出1回限定 用語説明ポップアップ -------------------- */
@@ -780,14 +780,31 @@ const GlossaryUI = {
 
 /* -------------------- ホーム画面コントローラ（#tab-home） -------------------- */
 const HomeApp = {
-  resumeTarget: null,
+  LAST_ACTIVITY_KEY: "othello_last_activity_v1",
+  lastActivity: null,
+  recentTarget: null,
+  frontierTarget: null,
 
   init() {
-    const resumeBtn = document.getElementById("btn-home-resume");
-    if (resumeBtn) {
-      resumeBtn.addEventListener("click", () => {
-        if (this.resumeTarget) {
-          LessonApp.openUnit(this.resumeTarget.blockId, this.resumeTarget.unitIdx, 0);
+    this.loadLastActivity();
+
+    const recentBtn = document.getElementById("btn-home-recent");
+    if (recentBtn) {
+      recentBtn.addEventListener("click", () => {
+        if (!this.recentTarget) return;
+        if (this.recentTarget.type === "unit") {
+          LessonApp.openUnit(this.recentTarget.blockId, this.recentTarget.unitIdx, this.recentTarget.slideIndex);
+        } else if (this.recentTarget.type === "practice") {
+          LessonApp.openPractice(this.recentTarget.blockId, this.recentTarget.questionIndex);
+        }
+      });
+    }
+
+    const frontierBtn = document.getElementById("btn-home-frontier");
+    if (frontierBtn) {
+      frontierBtn.addEventListener("click", () => {
+        if (this.frontierTarget) {
+          LessonApp.openUnit(this.frontierTarget.blockId, this.frontierTarget.unitIdx, 0);
         } else {
           LessonApp.showOverview();
         }
@@ -808,6 +825,107 @@ const HomeApp = {
     });
 
     this.render();
+  },
+
+  loadLastActivity() {
+    this.lastActivity = null;
+    try {
+      const raw = localStorage.getItem(this.LAST_ACTIVITY_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      if (parsed.type === "unit" && typeof parsed.blockId === "string" && typeof parsed.unitId === "string") {
+        const slideIdx = Number.isFinite(Number(parsed.slideIndex)) ? Math.max(0, Math.floor(Number(parsed.slideIndex))) : 0;
+        this.lastActivity = {
+          type: "unit",
+          blockId: parsed.blockId,
+          unitId: parsed.unitId,
+          slideIndex: slideIdx
+        };
+      } else if (parsed.type === "practice" && typeof parsed.blockId === "string") {
+        const qIdx = Number.isFinite(Number(parsed.questionIndex)) ? Math.max(0, Math.floor(Number(parsed.questionIndex))) : 0;
+        this.lastActivity = {
+          type: "practice",
+          blockId: parsed.blockId,
+          questionId: typeof parsed.questionId === "string" ? parsed.questionId : "",
+          questionIndex: qIdx
+        };
+      }
+    } catch (e) {
+      this.lastActivity = null;
+    }
+  },
+
+  saveLastActivity(activity) {
+    if (!activity || typeof activity !== "object") return;
+    this.lastActivity = activity;
+    try {
+      localStorage.setItem(this.LAST_ACTIVITY_KEY, JSON.stringify(activity));
+    } catch (e) {
+      // 保存不可環境でもメモリ上で継続動作
+    }
+    if (currentActiveTab === "home") {
+      this.render();
+    }
+  },
+
+  clearLastActivity() {
+    this.lastActivity = null;
+    this.recentTarget = null;
+    try {
+      localStorage.removeItem(this.LAST_ACTIVITY_KEY);
+    } catch (e) {
+      // 削除不可環境でもメモリ上の初期化は継続
+    }
+    this.render();
+  },
+
+  resolveRecentTarget() {
+    if (!this.lastActivity) return null;
+    const blocks = (STEP2_CURRICULUM && Array.isArray(STEP2_CURRICULUM.blocks))
+      ? STEP2_CURRICULUM.blocks
+      : [];
+    const block = blocks.find(b => b.id === this.lastActivity.blockId && b.status === "ready");
+    if (!block) return null;
+
+    if (this.lastActivity.type === "unit" && Array.isArray(block.units) && block.units.length > 0) {
+      const unitIdx = block.units.findIndex(u => u.id === this.lastActivity.unitId);
+      if (unitIdx < 0) return null;
+      const unit = block.units[unitIdx];
+      const maxSlide = Array.isArray(unit.cards) && unit.cards.length > 0 ? unit.cards.length - 1 : 0;
+      const slideIndex = Math.max(0, Math.min(this.lastActivity.slideIndex || 0, maxSlide));
+      return {
+        type: "unit",
+        block,
+        blockId: block.id,
+        unit,
+        unitIdx,
+        slideIndex,
+        totalSlides: Array.isArray(unit.cards) ? unit.cards.length : 1
+      };
+    }
+
+    if (this.lastActivity.type === "practice" && block.practice && Array.isArray(block.practice.questions) && block.practice.questions.length > 0) {
+      const qs = block.practice.questions;
+      let qIdx = -1;
+      if (this.lastActivity.questionId) {
+        qIdx = qs.findIndex(q => q.id === this.lastActivity.questionId);
+      }
+      if (qIdx < 0) {
+        qIdx = Math.max(0, Math.min(this.lastActivity.questionIndex || 0, qs.length - 1));
+      }
+      return {
+        type: "practice",
+        block,
+        blockId: block.id,
+        practice: block.practice,
+        question: qs[qIdx],
+        questionIndex: qIdx,
+        totalQuestions: qs.length
+      };
+    }
+
+    return null;
   },
 
   findResumeInfo() {
@@ -857,41 +975,82 @@ const HomeApp = {
   },
 
   render() {
-    const info = this.findResumeInfo();
-    const badgeEl = document.getElementById("home-resume-badge");
-    const blockEl = document.getElementById("home-resume-block");
-    const unitEl = document.getElementById("home-resume-unit");
-    const resumeBtn = document.getElementById("btn-home-resume");
+    // 1-A. 直近やってたところからの続き
+    const recentPanel = document.querySelector(".home-resume-recent");
+    const recentBadge = document.getElementById("home-recent-badge");
+    const recentBlock = document.getElementById("home-recent-block");
+    const recentTitle = document.getElementById("home-recent-title");
+    const recentBtn = document.getElementById("btn-home-recent");
 
+    const recent = this.resolveRecentTarget();
+    this.recentTarget = recent;
+
+    if (recent && recent.type === "unit") {
+      if (recentPanel) recentPanel.classList.remove("is-empty");
+      if (recentBadge) recentBadge.textContent = `授業 ${recent.slideIndex + 1}/${recent.totalSlides}`;
+      if (recentBlock) recentBlock.textContent = `ブロック${recent.block.number}：${recent.block.title}`;
+      if (recentTitle) recentTitle.textContent = `${recent.unit.code} ${recent.unit.title}`;
+      if (recentBtn) {
+        recentBtn.disabled = false;
+        recentBtn.textContent = "続きから再開 →";
+      }
+    } else if (recent && recent.type === "practice") {
+      if (recentPanel) recentPanel.classList.remove("is-empty");
+      if (recentBadge) recentBadge.textContent = `演習 ${recent.questionIndex + 1}/${recent.totalQuestions}`;
+      if (recentBlock) recentBlock.textContent = `ブロック${recent.block.number}：${recent.block.title}`;
+      if (recentTitle) recentTitle.textContent = `${recent.practice.title}（${recent.question.title}）`;
+      if (recentBtn) {
+        recentBtn.disabled = false;
+        recentBtn.textContent = "演習を再開 →";
+      }
+    } else {
+      if (recentPanel) recentPanel.classList.add("is-empty");
+      if (recentBadge) recentBadge.textContent = "履歴なし";
+      if (recentBlock) recentBlock.textContent = "直近の学習位置";
+      if (recentTitle) recentTitle.textContent = "まだ学習履歴がありません";
+      if (recentBtn) {
+        recentBtn.disabled = true;
+        recentBtn.textContent = "続きから再開 →";
+      }
+    }
+
+    // 1-B. 一番進んでるところからの続き（最前線）
+    const info = this.findResumeInfo();
+    const frontierBadge = document.getElementById("home-frontier-badge");
+    const frontierBlock = document.getElementById("home-frontier-block");
+    const frontierTitle = document.getElementById("home-frontier-title");
+    const frontierBtn = document.getElementById("btn-home-frontier");
+
+    if (info.firstIncomplete) {
+      const { block, unit, unitIdx } = info.firstIncomplete;
+      this.frontierTarget = { blockId: block.id, unitIdx };
+
+      if (frontierBadge) frontierBadge.textContent = block.stepLabel || `Step ${block.step || 1}`;
+      if (frontierBlock) frontierBlock.textContent = `ブロック${block.number}：${block.title}`;
+      if (frontierTitle) frontierTitle.textContent = `${unit.code} ${unit.title}`;
+      if (frontierBtn) frontierBtn.textContent = "続きから始める →";
+    } else if (info.firstUnit) {
+      const { block, unit, unitIdx } = info.firstUnit;
+      this.frontierTarget = { blockId: block.id, unitIdx };
+
+      if (frontierBadge) frontierBadge.textContent = "全単元完了";
+      if (frontierBlock) frontierBlock.textContent = "実装済み単元をすべて完了！";
+      if (frontierTitle) frontierTitle.textContent = `最初から復習：${unit.code} ${unit.title}`;
+      if (frontierBtn) frontierBtn.textContent = "復習する →";
+    } else {
+      this.frontierTarget = null;
+      if (frontierBadge) frontierBadge.textContent = "カリキュラム";
+      if (frontierBlock) frontierBlock.textContent = "カリキュラム一覧から学習を始めましょう";
+      if (frontierTitle) frontierTitle.textContent = "授業を開く";
+      if (frontierBtn) frontierBtn.textContent = "授業を開く →";
+    }
+
+    // 2. 全体の学習進捗サマリー
     const pctEl = document.getElementById("home-progress-pct");
     const unitsEl = document.getElementById("home-progress-units");
     const subEl = document.getElementById("home-progress-sub");
     const barEl = document.getElementById("home-progress-bar");
     const noteEl = document.getElementById("home-progress-note");
-
-    if (info.firstIncomplete) {
-      const { block, unit, unitIdx } = info.firstIncomplete;
-      this.resumeTarget = { blockId: block.id, unitIdx };
-
-      if (badgeEl) badgeEl.textContent = block.stepLabel || `Step ${block.step || 1}`;
-      if (blockEl) blockEl.textContent = `ブロック${block.number}：${block.title}`;
-      if (unitEl) unitEl.textContent = `${unit.code} ${unit.title}`;
-      if (resumeBtn) resumeBtn.textContent = "続きから始める →";
-    } else if (info.firstUnit) {
-      const { block, unit, unitIdx } = info.firstUnit;
-      this.resumeTarget = { blockId: block.id, unitIdx };
-
-      if (badgeEl) badgeEl.textContent = "全単元完了";
-      if (blockEl) blockEl.textContent = `ブロック${block.number}：${block.title}（最初から復習）`;
-      if (unitEl) unitEl.textContent = `${unit.code} ${unit.title}`;
-      if (resumeBtn) resumeBtn.textContent = "復習する →";
-    } else {
-      this.resumeTarget = null;
-      if (badgeEl) badgeEl.textContent = "カリキュラム";
-      if (blockEl) blockEl.textContent = "カリキュラム一覧から学習を始めましょう";
-      if (unitEl) unitEl.textContent = "授業タブを開く";
-      if (resumeBtn) resumeBtn.textContent = "授業を開く →";
-    }
 
     const unitPct = info.totalUnits > 0
       ? Math.round((info.doneUnits / info.totalUnits) * 100)
@@ -938,6 +1097,10 @@ const DrawerUI = {
         const target = item.dataset.drawerTab;
         if (target) {
           switchTab(target);
+          if (target === "lesson" && LessonApp.view === "overview") {
+            LessonApp.renderOverview();
+          }
+          window.scrollTo({ top: 0, behavior: "auto" });
         }
         this.close();
       });
@@ -1366,10 +1529,6 @@ function switchTab(target) {
     lastMainTab = safeTarget;
   }
 
-  document.querySelectorAll(".tab-btn").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === safeTarget);
-  });
-
   document.querySelectorAll(".tab-panel").forEach(p => {
     p.classList.toggle("active", p.id === `tab-${safeTarget}`);
   });
@@ -1398,6 +1557,7 @@ function closeSubpage() {
   if (dest === "lesson" && LessonApp.view === "overview") {
     LessonApp.renderOverview();
   }
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 function initBoardLabels(colId, rowId) {
@@ -1819,9 +1979,9 @@ const PlayApp = {
   }
 };
 
-/* -------------------- TAB 2: 授業コントローラ（Step 2：初級者向け） -------------------- */
+/* -------------------- TAB 2: 授業コントローラ（Step 1〜Step 2 カリキュラム） -------------------- */
 const LessonApp = {
-  view: "overview", // "overview" | "unit" | "practice"
+  view: "overview", // "overview" | "unit"
   activeBlockId: "block-1",
   openBlockId: null, // アコーディオン展開中のブロックID（初期状態は全閉じ）
   activeUnitIdx: 0,
@@ -1853,7 +2013,7 @@ const LessonApp = {
     this.loadProgress();
     this.bindEvents();
     this.setPracticeMode("step2");
-    this.loadPracticeQuestion(0);
+    this.loadPracticeQuestion(0, false);
     this.openBlockId = null;
     this.setView("overview");
     this.renderOverview();
@@ -1943,9 +2103,9 @@ const LessonApp = {
 
     this.renderOverview();
     if (this.view === "unit") {
-      this.loadUnitSlide(this.activeSlideIdx);
+      this.loadUnitSlide(this.activeSlideIdx, false);
     }
-    this.loadPracticeQuestion(this.activePracticeIdx);
+    this.loadPracticeQuestion(this.activePracticeIdx, false);
     HomeApp.render();
   },
 
@@ -1972,15 +2132,15 @@ const LessonApp = {
     });
     document.getElementById("btn-practice-reveal").addEventListener("click", () => this.revealPracticeAnswer());
     document.getElementById("btn-practice-mark-clear").addEventListener("click", () => this.toggleCurrentQuestionClear());
-    document.getElementById("btn-practice-retry").addEventListener("click", () => this.loadPracticeQuestion(this.activePracticeIdx));
+    document.getElementById("btn-practice-retry").addEventListener("click", () => this.loadPracticeQuestion(this.activePracticeIdx, true));
     document.getElementById("btn-practice-prev").addEventListener("click", () => {
-      if (this.activePracticeIdx > 0) this.loadPracticeQuestion(this.activePracticeIdx - 1);
+      if (this.activePracticeIdx > 0) this.loadPracticeQuestion(this.activePracticeIdx - 1, true);
     });
     document.getElementById("btn-practice-next").addEventListener("click", () => {
       const block = this.getBlock(this.activeBlockId);
       const total = block && block.practice ? block.practice.questions.length : 0;
       if (this.activePracticeIdx + 1 < total) {
-        this.loadPracticeQuestion(this.activePracticeIdx + 1);
+        this.loadPracticeQuestion(this.activePracticeIdx + 1, true);
       } else if (block && block.cpuPractice) {
         PlayApp.startPracticeSession(block.cpuPractice);
       }
@@ -2268,7 +2428,7 @@ const LessonApp = {
     this.activeSlideIdx = slideIdx;
     switchTab("lesson");
     this.setView("unit");
-    this.loadUnitSlide(slideIdx);
+    this.loadUnitSlide(slideIdx, true);
     window.scrollTo({ top: 0, behavior: "auto" });
   },
 
@@ -2277,13 +2437,22 @@ const LessonApp = {
     return block && block.units[this.activeUnitIdx] ? block.units[this.activeUnitIdx] : null;
   },
 
-  loadUnitSlide(slideIdx) {
+  loadUnitSlide(slideIdx, saveActivity = true) {
     GlossaryUI.close();
     const unit = this.getCurrentUnit();
     if (!unit) return;
     this.activeSlideIdx = Math.max(0, Math.min(slideIdx, unit.cards.length - 1));
     const card = unit.cards[this.activeSlideIdx];
     const slideContextKey = `slide:${this.activeBlockId}:${unit.id}:${this.activeSlideIdx}`;
+
+    if (saveActivity) {
+      HomeApp.saveLastActivity({
+        type: "unit",
+        blockId: this.activeBlockId,
+        unitId: unit.id,
+        slideIndex: this.activeSlideIdx
+      });
+    }
 
     // ヘッダー情報
     document.getElementById("unit-code-badge").textContent = unit.code;
@@ -2355,7 +2524,7 @@ const LessonApp = {
       dot.type = "button";
       dot.className = "slide-dot" + (idx === this.activeSlideIdx ? " active" : "");
       dot.setAttribute("aria-label", `カード ${idx + 1}`);
-      dot.addEventListener("click", () => this.loadUnitSlide(idx));
+      dot.addEventListener("click", () => this.loadUnitSlide(idx, true));
       dotsEl.appendChild(dot);
     });
 
@@ -2434,7 +2603,7 @@ const LessonApp = {
 
   prevSlide() {
     if (this.activeSlideIdx > 0) {
-      this.loadUnitSlide(this.activeSlideIdx - 1);
+      this.loadUnitSlide(this.activeSlideIdx - 1, true);
     }
   },
 
@@ -2442,7 +2611,7 @@ const LessonApp = {
     const unit = this.getCurrentUnit();
     if (!unit) return;
     if (this.activeSlideIdx + 1 < unit.cards.length) {
-      this.loadUnitSlide(this.activeSlideIdx + 1);
+      this.loadUnitSlide(this.activeSlideIdx + 1, true);
       return;
     }
 
@@ -2469,7 +2638,7 @@ const LessonApp = {
       this.completedUnits.add(unit.id);
     }
     this.saveProgress();
-    this.loadUnitSlide(this.activeSlideIdx);
+    this.loadUnitSlide(this.activeSlideIdx, true);
   },
 
   resetUnitBoard() {
@@ -2550,7 +2719,7 @@ const LessonApp = {
     this.activePracticeIdx = qIdx;
     switchTab("practice");
     this.setPracticeMode("step2");
-    this.loadPracticeQuestion(qIdx);
+    this.loadPracticeQuestion(qIdx, true);
     window.scrollTo({ top: 0, behavior: "auto" });
   },
 
@@ -2588,7 +2757,7 @@ const LessonApp = {
       if (idx === this.activePracticeIdx) btn.classList.add("active");
       if (isDone) btn.classList.add("solved");
       btn.textContent = `${q.code}` + (isDone ? " ✓" : "");
-      btn.addEventListener("click", () => this.loadPracticeQuestion(idx));
+      btn.addEventListener("click", () => this.loadPracticeQuestion(idx, true));
       nav.appendChild(btn);
     });
 
@@ -2596,7 +2765,7 @@ const LessonApp = {
       `クリア ${clearedCount} / ${practice.questions.length}`;
   },
 
-  loadPracticeQuestion(qIdx) {
+  loadPracticeQuestion(qIdx, saveActivity = true) {
     GlossaryUI.close();
     const practice = this.getCurrentPractice();
     const block = this.getBlock(this.activeBlockId);
@@ -2604,6 +2773,15 @@ const LessonApp = {
 
     this.activePracticeIdx = qIdx;
     const q = practice.questions[qIdx];
+
+    if (saveActivity) {
+      HomeApp.saveLastActivity({
+        type: "practice",
+        blockId: this.activeBlockId,
+        questionId: q.id || "",
+        questionIndex: qIdx
+      });
+    }
 
     this.practiceAnswered = false;
     this.practiceRevealed = false;
@@ -3350,34 +3528,24 @@ const SettingsApp = {
   },
 
   resetLearningProgress() {
-    const ok = window.confirm("これまでの学習進捗とCPU対戦の戦績をすべて初期化しますか？この操作は元に戻せません。");
+    const ok = window.confirm("これまでの学習進捗・直近の学習履歴・CPU対戦の戦績をすべて初期化しますか？この操作は元に戻せません。");
     if (!ok) return;
 
     LessonApp.resetProgress();
     DrillApp.resetProgress();
     RecordsApp.resetPlayRecords();
+    HomeApp.clearLastActivity();
 
     const msgEl = document.getElementById("settings-reset-msg");
     if (msgEl) {
       msgEl.style.display = "block";
       msgEl.className = "status-box ok";
-      msgEl.textContent = "学習進捗と対戦戦績を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
+      msgEl.textContent = "学習進捗・直近の学習履歴・対戦戦績を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
     }
   }
 };
 
-/* -------------------- タブ切り替え・初期化 -------------------- */
-document.querySelectorAll(".tab-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const target = btn.dataset.tab;
-    DrawerUI.close();
-    switchTab(target);
-    if (target === "lesson" && LessonApp.view === "overview") {
-      LessonApp.renderOverview();
-    }
-  });
-});
-
+/* -------------------- ナビゲーション初期化 -------------------- */
 const brandHomeBtn = document.getElementById("btn-brand-home");
 if (brandHomeBtn) {
   brandHomeBtn.addEventListener("click", () => {

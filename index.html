@@ -23,13 +23,6 @@
       <span class="version-badge">v1.1</span>
     </button>
   </div>
-  <div class="header-right">
-    <nav class="tabs" role="tablist">
-      <button class="tab-btn" data-tab="lesson">1. 授業</button>
-      <button class="tab-btn" data-tab="practice">2. 問題（演習）</button>
-      <button class="tab-btn" data-tab="play">3. 対戦</button>
-    </nav>
-  </div>
 </header>
 
 <!-- ドロワーメニュー＆背景オーバーレイ -->
@@ -39,7 +32,8 @@
     <div class="drawer-title">メニュー</div>
     <button type="button" class="drawer-close-btn" id="btn-drawer-close" aria-label="メニューを閉じる">×</button>
   </div>
-  <nav class="drawer-nav" aria-label="サブメニュー">
+  <nav class="drawer-nav" aria-label="アプリメニュー">
+    <div class="drawer-section-label">メイン</div>
     <button type="button" class="drawer-item active" data-drawer-tab="home">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
@@ -47,6 +41,32 @@
       </svg>
       <span>ホーム</span>
     </button>
+    <button type="button" class="drawer-item" data-drawer-tab="lesson">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+      </svg>
+      <span>授業</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="practice">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4"></path>
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+      </svg>
+      <span>問題</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="play">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="12" y1="3" x2="12" y2="21"></line>
+      </svg>
+      <span>対戦</span>
+    </button>
+
+    <hr class="drawer-divider">
+
+    <div class="drawer-section-label">その他</div>
     <button type="button" class="drawer-item" data-drawer-tab="glossary">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
@@ -76,35 +96,53 @@
 
   <!-- ==================== HOME: ホーム画面（初期表示） ==================== -->
   <section id="tab-home" class="tab-panel active" aria-label="ホーム">
-    <div class="home-top-grid">
-      <!-- 1. 前回の続きから学ぶ -->
-      <div class="panel home-resume-panel">
-        <div class="panel-title">
-          <span>前回の続きから学ぶ</span>
-          <span class="version-badge" id="home-resume-badge">Step 1</span>
+    <!-- 1. 2種類の「続きから」カード -->
+    <div class="home-resume-grid">
+      <!-- 1-A. 直近やってたところからの続き -->
+      <div class="panel home-resume-panel home-resume-recent">
+        <div>
+          <div class="panel-title">
+            <span>直近やってたところからの続き</span>
+            <span class="version-badge" id="home-recent-badge">履歴なし</span>
+          </div>
+          <div class="home-resume-block" id="home-recent-block">直近の学習位置</div>
+          <div class="home-resume-unit" id="home-recent-title">まだ学習履歴がありません</div>
         </div>
-        <div class="home-resume-block" id="home-resume-block">ブロック1：最初から石を取り過ぎない</div>
-        <div class="home-resume-unit" id="home-resume-unit">1-1 まずは間違った知識を捨てよう</div>
         <div class="home-resume-actions">
-          <button type="button" class="btn btn-primary home-resume-btn" id="btn-home-resume">続きから始める →</button>
+          <button type="button" class="btn btn-primary home-resume-btn" id="btn-home-recent" disabled>続きから再開 →</button>
         </div>
       </div>
 
-      <!-- 2. 全体の学習進捗サマリー -->
-      <div class="panel home-progress-panel">
-        <div class="panel-title">
-          <span>全体の学習進捗</span>
-          <span class="version-badge" id="home-progress-pct">0%</span>
+      <!-- 1-B. 一番進んでるところからの続き -->
+      <div class="panel home-resume-panel home-resume-frontier">
+        <div>
+          <div class="panel-title">
+            <span>一番進んでるところからの続き</span>
+            <span class="version-badge" id="home-frontier-badge">Step 1</span>
+          </div>
+          <div class="home-resume-block" id="home-frontier-block">ブロック1：最初から石を取り過ぎない</div>
+          <div class="home-resume-unit" id="home-frontier-title">1-1 まずは間違った知識を捨てよう</div>
         </div>
-        <div class="home-progress-nums">
-          <strong class="home-progress-main" id="home-progress-units">0 / 0 単元</strong>
-          <span class="home-progress-sub" id="home-progress-sub">演習 0 / 0 問 クリア</span>
+        <div class="home-resume-actions">
+          <button type="button" class="btn btn-primary home-resume-btn" id="btn-home-frontier">続きから始める →</button>
         </div>
-        <div class="curr-progress-bar-bg home-progress-bar-wrap">
-          <div class="curr-progress-bar-fill" id="home-progress-bar"></div>
-        </div>
-        <p class="home-progress-note" id="home-progress-note">実装済みの全単元の完了状況を表示しています。</p>
       </div>
+    </div>
+
+    <!-- 2. 全体の学習進捗サマリー -->
+    <div class="panel home-progress-panel">
+      <div class="panel-title" style="margin-bottom:8px;">
+        <span>全体の学習進捗</span>
+        <span class="version-badge" id="home-progress-pct">0%</span>
+      </div>
+      <div class="home-progress-nums">
+        <strong class="home-progress-main" id="home-progress-units">0 / 0 単元</strong>
+        <span class="home-progress-sub" id="home-progress-sub">演習 0 / 0 問 クリア</span>
+      </div>
+      <div class="curr-progress-bar-bg home-progress-bar-wrap">
+        <div class="curr-progress-bar-fill" id="home-progress-bar"></div>
+      </div>
+      <p class="home-progress-note" id="home-progress-note">実装済みの全単元の完了状況を表示しています。</p>
     </div>
 
     <!-- 3. メイン3機能へのクイックカード -->
@@ -476,7 +514,7 @@
           <div class="toggle-list">
             <label class="toggle-item">
               <span>Book評価値（📖 +/-石差）を表示</span>
-              <input type="checkbox" id="opt-book" checked>
+              <input type="checkbox" id="opt-book">
             </label>
             <label class="toggle-item">
               <span>参考値（簡易AI評価）を表示（Book未登録手）</span>
@@ -484,7 +522,7 @@
             </label>
             <label class="toggle-item">
               <span>合法手に「開放度」を表示</span>
-              <input type="checkbox" id="opt-liberty" checked>
+              <input type="checkbox" id="opt-liberty">
             </label>
             <label class="toggle-item">
               <span>自分と相手の「着手可能数」を表示</span>
@@ -492,7 +530,7 @@
             </label>
             <label class="toggle-item">
               <span>危険マス（X・C）ガイドを表示</span>
-              <input type="checkbox" id="opt-danger" checked>
+              <input type="checkbox" id="opt-danger">
             </label>
           </div>
           <p class="sub-note">※「📖」は読み込んだBookの石差（現在手番視点）。未登録の局面では推測表示を行いません。「参考値（簡易AI）」は内蔵JSロジックの目安です。</p>
@@ -589,7 +627,7 @@
       </div>
 
       <div class="records-cpu-list" id="records-cpu-list"></div>
-      <p class="sub-note" style="margin-top:10px;">※「3. 対戦」で終局した対局がCPUレベル別に自動記録されます。初期化は「設定」画面の学習進捗リセットから行えます。</p>
+      <p class="sub-note" style="margin-top:10px;">※「対戦」で終局した対局がCPUレベル別に自動記録されます。初期化は「設定」画面の学習進捗リセットから行えます。</p>
     </div>
   </section>
 
@@ -762,7 +800,7 @@
       <div class="panel-title">
         <span>データ管理</span>
       </div>
-      <p class="settings-desc">授業のクリア記録・演習問題のクリア記録・CPU対戦の戦績をすべて初期化します（テーマ設定・音声設定・読み込み済みのBookデータは保持されます）。</p>
+      <p class="settings-desc">授業のクリア記録・演習問題のクリア記録・直近の学習履歴・CPU対戦の戦績をすべて初期化します（テーマ設定・音声設定・読み込み済みのBookデータは保持されます）。</p>
       <div class="control-row" style="margin-bottom:0;">
         <button type="button" class="btn btn-danger" id="btn-reset-progress">学習進捗をリセット</button>
       </div>
