@@ -957,6 +957,7 @@ const PlayApp = {
 const LessonApp = {
   view: "overview", // "overview" | "unit" | "practice"
   activeBlockId: "block-1",
+  openBlockId: null, // アコーディオン展開中のブロックID（初期状態は全閉じ）
   activeUnitIdx: 0,
   activeSlideIdx: 0,
   activePracticeIdx: 0,
@@ -987,6 +988,7 @@ const LessonApp = {
     this.bindEvents();
     this.setPracticeMode("step2");
     this.loadPracticeQuestion(0);
+    this.openBlockId = null;
     this.showOverview();
   },
 
@@ -1147,12 +1149,20 @@ const LessonApp = {
     if (btnDrill) btnDrill.classList.toggle("active", !isStep2);
   },
 
-  /* ---------- ビュー1：カリキュラム一覧 ---------- */
+  /* ---------- ビュー1：カリキュラム一覧（アコーディオン） ---------- */
+  toggleBlock(blockId) {
+    const block = this.getBlock(blockId);
+    if (!block || block.status !== "ready") return;
+    this.openBlockId = (this.openBlockId === blockId) ? null : blockId;
+    this.renderOverview();
+  },
+
   showOverview() {
     switchTab("lesson");
     this.setView("overview");
     this.renderOverview();
   },
+
   renderOverview() {
     let totalUnits = 0;
     let doneUnits = 0;
@@ -1185,143 +1195,204 @@ const LessonApp = {
     const listEl = document.getElementById("curr-block-list");
     listEl.innerHTML = "";
 
-    STEP2_CURRICULUM.blocks.forEach(block => {
-      const card = document.createElement("div");
-      card.className = "curr-block-card" + (block.status === "ready" ? "" : " is-coming-soon");
+    const stepGroups = [
+      { step: 1, badge: "Step 1", label: "初心者コース" },
+      { step: 2, badge: "Step 2", label: "初級者コース" }
+    ];
 
-      const head = document.createElement("div");
-      head.className = "curr-block-head";
+    stepGroups.forEach(group => {
+      const groupBlocks = STEP2_CURRICULUM.blocks.filter(b => (b.step || 1) === group.step);
+      if (groupBlocks.length === 0) return;
 
-      const titleWrap = document.createElement("div");
-      titleWrap.className = "curr-block-title";
-      const stepBadge = block.stepLabel
-        ? `<span class="step-badge step-${block.step || 1}">${this.escapeHtml(block.stepLabel)}</span>`
-        : "";
-      titleWrap.innerHTML = `${stepBadge}<span class="curr-block-num">ブロック${block.number}</span><span>${this.escapeHtml(block.title)}</span>`;
+      const readyCount = groupBlocks.filter(b => b.status === "ready").length;
+      const groupHead = document.createElement("div");
+      groupHead.className = "curr-step-group-head";
+      groupHead.innerHTML = `
+        <div class="curr-step-group-title">
+          <span class="step-badge step-${group.step}">${this.escapeHtml(group.badge)}</span>
+          <span>${this.escapeHtml(group.label)}</span>
+        </div>
+        <span class="curr-step-group-meta">全${groupBlocks.length}ブロック（公開中 ${readyCount}）</span>
+      `;
+      listEl.appendChild(groupHead);
 
-      const statusTag = document.createElement("span");
-      statusTag.className = "curr-status-tag" + (block.status === "ready" ? " ready" : "");
-      if (block.status === "ready") {
-        const bDoneU = block.units.filter(u => this.completedUnits.has(u.id)).length;
-        const bTotalQ = block.practice ? block.practice.questions.length : 0;
-        const bDoneQ = block.practice
-          ? block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length
-          : 0;
-        statusTag.textContent = `単元 ${bDoneU}/${block.units.length} ・ 演習 ${bDoneQ}/${bTotalQ}`;
-      } else {
-        statusTag.textContent = "準備中（次回追加予定）";
-      }
+      groupBlocks.forEach(block => {
+        const isReady = block.status === "ready";
+        const isOpen = isReady && this.openBlockId === block.id;
 
-      head.appendChild(titleWrap);
-      head.appendChild(statusTag);
-      card.appendChild(head);
+        const card = document.createElement("div");
+        card.className = "curr-block-card" +
+          (isReady ? "" : " is-coming-soon") +
+          (isOpen ? " is-open" : "");
 
-      const desc = document.createElement("p");
-      desc.className = "curr-block-desc";
-      desc.textContent = block.description;
-      card.appendChild(desc);
+        // アコーディオンヘッダー（クリック／タップで排他開閉）
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "curr-block-toggle";
+        toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        if (!isReady) {
+          toggleBtn.disabled = true;
+        } else {
+          toggleBtn.addEventListener("click", () => this.toggleBlock(block.id));
+        }
 
-      if (block.status === "ready") {
-        // STEP 1：授業
-        const step1 = document.createElement("div");
-        step1.className = "curr-step-section";
-        step1.innerHTML = `
-          <div class="curr-step-head">
-            <span class="step-label">STEP 1</span>
-            <span class="step-title">授業（単元 ${this.escapeHtml(block.units[0]?.code || "")} 〜 ${this.escapeHtml(block.units[block.units.length - 1]?.code || "")}）</span>
-          </div>
+        const toggleMain = document.createElement("div");
+        toggleMain.className = "curr-block-toggle-main";
+        toggleMain.innerHTML = `
+          <span class="curr-block-num">ブロック${block.number}</span>
+          <span class="curr-block-title-text">${this.escapeHtml(block.title)}</span>
         `;
 
-        const unitList = document.createElement("div");
-        unitList.className = "curr-unit-list";
+        const toggleMeta = document.createElement("div");
+        toggleMeta.className = "curr-block-toggle-meta";
 
-        block.units.forEach((unit, idx) => {
-          const isDone = this.completedUnits.has(unit.id);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "curr-unit-item" + (isDone ? " is-done" : "");
-          btn.innerHTML = `
-            <span class="curr-unit-left">
-              <span class="curr-check">${isDone ? "✓" : ""}</span>
-              <span class="curr-unit-code">${this.escapeHtml(unit.code)}</span>
-              <span class="curr-unit-name">${this.escapeHtml(unit.title)}</span>
-            </span>
-            <span class="curr-unit-meta">${unit.cards.length}枚 →</span>
-          `;
-          btn.addEventListener("click", () => this.openUnit(block.id, idx, 0));
-          unitList.appendChild(btn);
-        });
-        step1.appendChild(unitList);
-        card.appendChild(step1);
+        const statusTag = document.createElement("span");
+        if (isReady) {
+          const bTotalU = block.units.length;
+          const bDoneU = block.units.filter(u => this.completedUnits.has(u.id)).length;
+          const bTotalQ = block.practice ? block.practice.questions.length : 0;
+          const bDoneQ = block.practice
+            ? block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length
+            : 0;
+          const bTotal = bTotalU + bTotalQ;
+          const bDone = bDoneU + bDoneQ;
+          const allCleared = bTotal > 0 && bDone === bTotal;
+          statusTag.className = "curr-status-tag " + (allCleared ? "done" : "ready");
+          statusTag.textContent = allCleared
+            ? `✓ 完了 ${bDone}/${bTotal}`
+            : `完了 ${bDone}/${bTotal}`;
+        } else {
+          statusTag.className = "curr-status-tag";
+          statusTag.textContent = "準備中";
+        }
+        toggleMeta.appendChild(statusTag);
 
-        // STEP 2：簡単な問題
-        if (block.practice) {
-          const step2 = document.createElement("div");
-          step2.className = "curr-step-section";
-          step2.innerHTML = `
+        if (isReady) {
+          const chevron = document.createElement("span");
+          chevron.className = "curr-block-chevron";
+          chevron.setAttribute("aria-hidden", "true");
+          chevron.textContent = isOpen ? "▾" : "▸";
+          toggleMeta.appendChild(chevron);
+        }
+
+        toggleBtn.appendChild(toggleMain);
+        toggleBtn.appendChild(toggleMeta);
+        card.appendChild(toggleBtn);
+
+        // 展開コンテンツ（学習可能ブロックのみ）
+        if (isReady) {
+          const body = document.createElement("div");
+          body.className = "curr-block-body";
+
+          const desc = document.createElement("p");
+          desc.className = "curr-block-desc";
+          desc.textContent = block.description;
+          body.appendChild(desc);
+
+          // STEP 1：授業
+          const step1 = document.createElement("div");
+          step1.className = "curr-step-section";
+          step1.innerHTML = `
             <div class="curr-step-head">
-              <span class="step-label step-2">STEP 2</span>
-              <span class="step-title">簡単な問題</span>
+              <span class="step-label">STEP 1</span>
+              <span class="step-title">授業（単元 ${this.escapeHtml(block.units[0]?.code || "")} 〜 ${this.escapeHtml(block.units[block.units.length - 1]?.code || "")}）</span>
             </div>
           `;
 
-          const qTotal = block.practice.questions.length;
-          const qDone = block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length;
-          const allDone = qTotal > 0 && qDone === qTotal;
-          const pBtn = document.createElement("button");
-          pBtn.type = "button";
-          pBtn.className = "curr-unit-item is-practice" + (allDone ? " is-done" : "");
-          pBtn.innerHTML = `
-            <span class="curr-unit-left">
-              <span class="curr-check">${allDone ? "✓" : ""}</span>
-              <span class="curr-unit-code">演習</span>
-              <span class="curr-unit-name">${this.escapeHtml(block.practice.title)}（全${qTotal}問）</span>
-            </span>
-            <span class="curr-unit-meta">${qDone} / ${qTotal} クリア →</span>
-          `;
-          pBtn.addEventListener("click", () => this.openPractice(block.id, 0));
-          step2.appendChild(pBtn);
-          card.appendChild(step2);
+          const unitList = document.createElement("div");
+          unitList.className = "curr-unit-list";
+
+          block.units.forEach((unit, idx) => {
+            const isDone = this.completedUnits.has(unit.id);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "curr-unit-item" + (isDone ? " is-done" : "");
+            btn.innerHTML = `
+              <span class="curr-unit-left">
+                <span class="curr-check">${isDone ? "✓" : ""}</span>
+                <span class="curr-unit-code">${this.escapeHtml(unit.code)}</span>
+                <span class="curr-unit-name">${this.escapeHtml(unit.title)}</span>
+              </span>
+              <span class="curr-unit-meta">${unit.cards.length}枚 →</span>
+            `;
+            btn.addEventListener("click", () => this.openUnit(block.id, idx, 0));
+            unitList.appendChild(btn);
+          });
+          step1.appendChild(unitList);
+          body.appendChild(step1);
+
+          // STEP 2：簡単な問題
+          if (block.practice) {
+            const step2 = document.createElement("div");
+            step2.className = "curr-step-section";
+            step2.innerHTML = `
+              <div class="curr-step-head">
+                <span class="step-label step-2">STEP 2</span>
+                <span class="step-title">簡単な問題</span>
+              </div>
+            `;
+
+            const qTotal = block.practice.questions.length;
+            const qDone = block.practice.questions.filter(q => this.completedQuestions.has(q.id)).length;
+            const allDone = qTotal > 0 && qDone === qTotal;
+            const pBtn = document.createElement("button");
+            pBtn.type = "button";
+            pBtn.className = "curr-unit-item is-practice" + (allDone ? " is-done" : "");
+            pBtn.innerHTML = `
+              <span class="curr-unit-left">
+                <span class="curr-check">${allDone ? "✓" : ""}</span>
+                <span class="curr-unit-code">演習</span>
+                <span class="curr-unit-name">${this.escapeHtml(block.practice.title)}（全${qTotal}問）</span>
+              </span>
+              <span class="curr-unit-meta">${qDone} / ${qTotal} クリア →</span>
+            `;
+            pBtn.addEventListener("click", () => this.openPractice(block.id, 0));
+            step2.appendChild(pBtn);
+            body.appendChild(step2);
+          }
+
+          // STEP 3：対戦
+          if (block.cpuPractice) {
+            const step3 = document.createElement("div");
+            step3.className = "curr-step-section";
+            step3.innerHTML = `
+              <div class="curr-step-head">
+                <span class="step-label step-3">STEP 3</span>
+                <span class="step-title">対戦</span>
+              </div>
+            `;
+
+            const cta = document.createElement("div");
+            cta.className = "cta-box";
+
+            const ctaText = document.createElement("div");
+            ctaText.className = "cta-box-text";
+            ctaText.textContent = block.cpuPractice.bannerText;
+
+            const ctaBtn = document.createElement("button");
+            ctaBtn.type = "button";
+            ctaBtn.className = "btn btn-primary btn-cta";
+            ctaBtn.textContent = block.cpuPractice.buttonLabel;
+            ctaBtn.addEventListener("click", () => PlayApp.startPracticeSession(block.cpuPractice));
+
+            cta.appendChild(ctaText);
+            cta.appendChild(ctaBtn);
+            step3.appendChild(cta);
+            body.appendChild(step3);
+          }
+
+          card.appendChild(body);
         }
 
-        // STEP 3：対戦
-        if (block.cpuPractice) {
-          const step3 = document.createElement("div");
-          step3.className = "curr-step-section";
-          step3.innerHTML = `
-            <div class="curr-step-head">
-              <span class="step-label step-3">STEP 3</span>
-              <span class="step-title">対戦</span>
-            </div>
-          `;
-
-          const cta = document.createElement("div");
-          cta.className = "cta-box";
-
-          const ctaText = document.createElement("div");
-          ctaText.className = "cta-box-text";
-          ctaText.textContent = block.cpuPractice.bannerText;
-
-          const ctaBtn = document.createElement("button");
-          ctaBtn.type = "button";
-          ctaBtn.className = "btn btn-primary btn-cta";
-          ctaBtn.textContent = block.cpuPractice.buttonLabel;
-          ctaBtn.addEventListener("click", () => PlayApp.startPracticeSession(block.cpuPractice));
-
-          cta.appendChild(ctaText);
-          cta.appendChild(ctaBtn);
-          step3.appendChild(cta);
-          card.appendChild(step3);
-        }
-      }
-
-      listEl.appendChild(card);
+        listEl.appendChild(card);
+      });
     });
   },
 
   /* ---------- ビュー2：スライド式単元画面 ---------- */
   openUnit(blockId, unitIdx, slideIdx = 0) {
     this.activeBlockId = blockId;
+    this.openBlockId = blockId;
     this.activeUnitIdx = unitIdx;
     this.activeSlideIdx = slideIdx;
     switchTab("lesson");
@@ -1604,6 +1675,7 @@ const LessonApp = {
   /* ---------- ビュー3：演習問題画面 ---------- */
   openPractice(blockId, qIdx = 0) {
     this.activeBlockId = blockId;
+    this.openBlockId = blockId;
     this.activePracticeIdx = qIdx;
     switchTab("practice");
     this.setPracticeMode("step2");
