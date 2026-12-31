@@ -530,7 +530,7 @@ const OthelloAI = {
 };
 
 /* ============================================================================
-5. UI CONTROLLER LAYER（描画・ドロワー・用語集・学習の記録・タブ制御）
+5. UI CONTROLLER LAYER（描画・ホーム・ドロワー・用語集・学習の記録・タブ制御）
    ============================================================================ */
 
 /* -------------------- 初出1回限定 用語説明ポップアップ -------------------- */
@@ -774,6 +774,137 @@ const GlossaryUI = {
     if (this.popoverEl) {
       this.popoverEl.classList.remove("is-open");
       this.popoverEl.setAttribute("aria-hidden", "true");
+    }
+  }
+};
+
+/* -------------------- ホーム画面コントローラ（#tab-home） -------------------- */
+const HomeApp = {
+  resumeTarget: null,
+
+  init() {
+    const resumeBtn = document.getElementById("btn-home-resume");
+    if (resumeBtn) {
+      resumeBtn.addEventListener("click", () => {
+        if (this.resumeTarget) {
+          LessonApp.openUnit(this.resumeTarget.blockId, this.resumeTarget.unitIdx, 0);
+        } else {
+          LessonApp.showOverview();
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-home-nav]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.homeNav;
+        if (!target) return;
+        DrawerUI.close();
+        switchTab(target);
+        if (target === "lesson" && LessonApp.view === "overview") {
+          LessonApp.renderOverview();
+        }
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+    });
+
+    this.render();
+  },
+
+  findResumeInfo() {
+    const blocks = (STEP2_CURRICULUM && Array.isArray(STEP2_CURRICULUM.blocks))
+      ? STEP2_CURRICULUM.blocks
+      : [];
+
+    let totalUnits = 0;
+    let doneUnits = 0;
+    let totalQuestions = 0;
+    let doneQuestions = 0;
+    let firstUnit = null;
+    let firstIncomplete = null;
+
+    blocks.forEach(block => {
+      if (block.status !== "ready") return;
+
+      const uList = Array.isArray(block.units) ? block.units : [];
+      uList.forEach((unit, idx) => {
+        totalUnits++;
+        if (!firstUnit) {
+          firstUnit = { block, unit, unitIdx: idx };
+        }
+        if (LessonApp.completedUnits.has(unit.id)) {
+          doneUnits++;
+        } else if (!firstIncomplete) {
+          firstIncomplete = { block, unit, unitIdx: idx };
+        }
+      });
+
+      if (block.practice && Array.isArray(block.practice.questions)) {
+        totalQuestions += block.practice.questions.length;
+        block.practice.questions.forEach(q => {
+          if (LessonApp.completedQuestions.has(q.id)) doneQuestions++;
+        });
+      }
+    });
+
+    return {
+      totalUnits,
+      doneUnits,
+      totalQuestions,
+      doneQuestions,
+      firstUnit,
+      firstIncomplete
+    };
+  },
+
+  render() {
+    const info = this.findResumeInfo();
+    const badgeEl = document.getElementById("home-resume-badge");
+    const blockEl = document.getElementById("home-resume-block");
+    const unitEl = document.getElementById("home-resume-unit");
+    const resumeBtn = document.getElementById("btn-home-resume");
+
+    const pctEl = document.getElementById("home-progress-pct");
+    const unitsEl = document.getElementById("home-progress-units");
+    const subEl = document.getElementById("home-progress-sub");
+    const barEl = document.getElementById("home-progress-bar");
+    const noteEl = document.getElementById("home-progress-note");
+
+    if (info.firstIncomplete) {
+      const { block, unit, unitIdx } = info.firstIncomplete;
+      this.resumeTarget = { blockId: block.id, unitIdx };
+
+      if (badgeEl) badgeEl.textContent = block.stepLabel || `Step ${block.step || 1}`;
+      if (blockEl) blockEl.textContent = `ブロック${block.number}：${block.title}`;
+      if (unitEl) unitEl.textContent = `${unit.code} ${unit.title}`;
+      if (resumeBtn) resumeBtn.textContent = "続きから始める →";
+    } else if (info.firstUnit) {
+      const { block, unit, unitIdx } = info.firstUnit;
+      this.resumeTarget = { blockId: block.id, unitIdx };
+
+      if (badgeEl) badgeEl.textContent = "全単元完了";
+      if (blockEl) blockEl.textContent = `ブロック${block.number}：${block.title}（最初から復習）`;
+      if (unitEl) unitEl.textContent = `${unit.code} ${unit.title}`;
+      if (resumeBtn) resumeBtn.textContent = "復習する →";
+    } else {
+      this.resumeTarget = null;
+      if (badgeEl) badgeEl.textContent = "カリキュラム";
+      if (blockEl) blockEl.textContent = "カリキュラム一覧から学習を始めましょう";
+      if (unitEl) unitEl.textContent = "授業タブを開く";
+      if (resumeBtn) resumeBtn.textContent = "授業を開く →";
+    }
+
+    const unitPct = info.totalUnits > 0
+      ? Math.round((info.doneUnits / info.totalUnits) * 100)
+      : 0;
+
+    if (pctEl) pctEl.textContent = `${unitPct}%`;
+    if (unitsEl) unitsEl.textContent = `${info.doneUnits} / ${info.totalUnits} 単元`;
+    if (subEl) subEl.textContent = `演習 ${info.doneQuestions} / ${info.totalQuestions} 問 クリア`;
+    if (barEl) barEl.style.width = `${unitPct}%`;
+    if (noteEl) {
+      noteEl.textContent = (info.totalUnits > 0 && info.doneUnits === info.totalUnits)
+        ? "実装済みの全単元を完了しています！演習やCPU対戦でさらに定着させましょう。"
+        : "実装済みの全単元の完了状況を表示しています。";
     }
   }
 };
@@ -1214,44 +1345,58 @@ const RecordsApp = {
   }
 };
 
-const MAIN_TABS = new Set(["lesson", "practice", "play"]);
-const DRAWER_TABS = new Set(["glossary", "records", "settings"]);
-let lastMainTab = "lesson";
-let currentActiveTab = "lesson";
+const MAIN_TABS = new Set(["home", "lesson", "practice", "play"]);
+const SUB_TABS = new Set(["glossary", "records", "settings"]);
+let lastMainTab = "home";
+let currentActiveTab = "home";
 
 function updateMenuButtonState() {
   const menuBtn = document.getElementById("btn-menu");
   if (!menuBtn) return;
-  const isSubActive = DRAWER_TABS.has(currentActiveTab);
+  const isSubActive = SUB_TABS.has(currentActiveTab);
   menuBtn.classList.toggle("active", DrawerUI.isOpen || isSubActive);
 }
 
 function switchTab(target) {
+  const safeTarget = (MAIN_TABS.has(target) || SUB_TABS.has(target)) ? target : "home";
   GlossaryUI.close();
-  currentActiveTab = target;
+  currentActiveTab = safeTarget;
 
-  if (MAIN_TABS.has(target)) {
-    lastMainTab = target;
+  if (MAIN_TABS.has(safeTarget)) {
+    lastMainTab = safeTarget;
   }
 
   document.querySelectorAll(".tab-btn").forEach(b => {
-    b.classList.toggle("active", b.dataset.tab === target);
+    b.classList.toggle("active", b.dataset.tab === safeTarget);
   });
 
   document.querySelectorAll(".tab-panel").forEach(p => {
-    p.classList.toggle("active", p.id === `tab-${target}`);
+    p.classList.toggle("active", p.id === `tab-${safeTarget}`);
   });
 
   document.querySelectorAll(".drawer-item").forEach(item => {
-    item.classList.toggle("active", item.dataset.drawerTab === target);
+    item.classList.toggle("active", item.dataset.drawerTab === safeTarget);
   });
 
   updateMenuButtonState();
 
-  if (target === "glossary") {
+  if (safeTarget === "home") {
+    HomeApp.render();
+  } else if (safeTarget === "glossary") {
     GlossaryPageApp.render();
-  } else if (target === "records") {
+  } else if (safeTarget === "records") {
     RecordsApp.render();
+  }
+}
+
+function closeSubpage() {
+  const dest = (MAIN_TABS.has(lastMainTab) && lastMainTab !== currentActiveTab)
+    ? lastMainTab
+    : "home";
+  DrawerUI.close();
+  switchTab(dest);
+  if (dest === "lesson" && LessonApp.view === "overview") {
+    LessonApp.renderOverview();
   }
 }
 
@@ -1710,7 +1855,8 @@ const LessonApp = {
     this.setPracticeMode("step2");
     this.loadPracticeQuestion(0);
     this.openBlockId = null;
-    this.showOverview();
+    this.setView("overview");
+    this.renderOverview();
   },
 
   loadProgress() {
@@ -1777,6 +1923,7 @@ const LessonApp = {
     } catch (e) {
       // 保存不可環境でもメモリ上で継続動作
     }
+    HomeApp.render();
   },
 
   resetProgress() {
@@ -1799,6 +1946,7 @@ const LessonApp = {
       this.loadUnitSlide(this.activeSlideIdx);
     }
     this.loadPracticeQuestion(this.activePracticeIdx);
+    HomeApp.render();
   },
 
   getBlock(blockId) {
@@ -3230,6 +3378,19 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+const brandHomeBtn = document.getElementById("btn-brand-home");
+if (brandHomeBtn) {
+  brandHomeBtn.addEventListener("click", () => {
+    DrawerUI.close();
+    switchTab("home");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
+document.querySelectorAll("[data-subpage-close]").forEach(btn => {
+  btn.addEventListener("click", () => closeSubpage());
+});
+
 GlossaryUI.init();
 GlossaryPageApp.init();
 RecordsApp.init();
@@ -3238,4 +3399,6 @@ SettingsApp.init();
 PlayApp.init();
 LessonApp.init();
 DrillApp.init();
+HomeApp.init();
 BookPanelUI.init();
+switchTab("home");
