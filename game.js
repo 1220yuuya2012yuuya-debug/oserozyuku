@@ -533,13 +533,24 @@ const OthelloAI = {
 5. UI CONTROLLER LAYER（描画・Bookパネル・3タブ制御）
    ============================================================================ */
 
+let lastMainTab = "lesson";
+
 function switchTab(target) {
+  if (target !== "settings") {
+    lastMainTab = target;
+  }
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
   document.querySelectorAll(".tab-panel").forEach(p => {
     p.classList.toggle("active", p.id === `tab-${target}`);
   });
+  const settingsBtn = document.getElementById("btn-settings");
+  if (settingsBtn) {
+    const isSettings = target === "settings";
+    settingsBtn.classList.toggle("active", isSettings);
+    settingsBtn.setAttribute("aria-pressed", isSettings ? "true" : "false");
+  }
 }
 
 function initBoardLabels(colId, rowId) {
@@ -778,6 +789,7 @@ const PlayApp = {
   executeMove(move) {
     const mover = this.turn;
     this.hintCoord = null;
+    SoundManager.playPlace();
     this.board = Othello.applyMove(this.board, move.r, move.c, mover, move.flips);
     this.lastMove = [move.r, move.c];
 
@@ -1039,6 +1051,28 @@ const LessonApp = {
     } catch (e) {
       // 保存不可環境でもメモリ上で継続動作
     }
+  },
+
+  resetProgress() {
+    this.completedUnits = new Set();
+    this.completedQuestions = new Set();
+    try {
+      if (STEP2_CURRICULUM.storageKey) {
+        localStorage.removeItem(STEP2_CURRICULUM.storageKey);
+      }
+      if (STEP2_CURRICULUM.legacyStorageKey) {
+        localStorage.removeItem(STEP2_CURRICULUM.legacyStorageKey);
+      }
+      localStorage.removeItem("othello_step2_progress_v1");
+    } catch (e) {
+      // 削除不可環境でもメモリ上の初期化は継続
+    }
+
+    this.renderOverview();
+    if (this.view === "unit") {
+      this.loadUnitSlide(this.activeSlideIdx);
+    }
+    this.loadPracticeQuestion(this.activePracticeIdx);
   },
 
   getBlock(blockId) {
@@ -1520,6 +1554,7 @@ const LessonApp = {
     const lib = Othello.calcLiberty(this.unitBoard, move.r, move.c, move.flips);
     const label = Othello.coordLabel(move.r, move.c);
 
+    SoundManager.playPlace();
     this.unitBoard = Othello.applyMove(this.unitBoard, move.r, move.c, this.unitTurn, move.flips);
     this.unitLastMove = [move.r, move.c];
 
@@ -1817,8 +1852,10 @@ const LessonApp = {
     if (isCorrect) {
       this.completedQuestions.add(q.id);
       this.saveProgress();
+      SoundManager.playCorrect();
       this.setPracticeResult(`正解！（${picked}） ${q.explanation}`, "ok");
     } else {
+      SoundManager.playWrong();
       this.setPracticeResult(`惜しい！（入力：${picked} ／ 正解：${answerLabels}） ${q.explanation}`, "ng");
     }
 
@@ -1836,6 +1873,8 @@ const LessonApp = {
     const picked = Othello.coordLabel(move.r, move.c);
     const isCorrect = answers.some(([r, c]) => r === move.r && c === move.c);
 
+    SoundManager.playPlace();
+
     this.practiceAnswered = true;
     this.practiceRevealed = true;
     this.practiceBoard = Othello.applyMove(this.practiceBoard, move.r, move.c, this.practiceTurn, move.flips);
@@ -1846,9 +1885,11 @@ const LessonApp = {
       this.completedQuestions.add(q.id);
       this.saveProgress();
       this.practiceBadSet = null;
+      SoundManager.playCorrect(0.06);
       this.setPracticeResult(`正解！（${picked}） ${q.explanation}`, "ok");
     } else {
       this.practiceBadSet = new Set([`${move.r},${move.c}`]);
+      SoundManager.playWrong(0.06);
       this.setPracticeResult(`惜しい！（選択：${picked} ／ 正解：${answerLabels}） ${q.explanation}`, "ng");
     }
 
@@ -1882,8 +1923,10 @@ const LessonApp = {
     if (isCorrect) {
       this.completedQuestions.add(q.id);
       this.saveProgress();
+      SoundManager.playCorrect();
       this.setPracticeResult(`正解！ ${q.explanation}`, "ok");
     } else {
+      SoundManager.playWrong();
       const correctText = Array.isArray(q.choices) ? q.choices[q.answerIndex] : "";
       this.setPracticeResult(`惜しい！（正解：${correctText}） ${q.explanation}`, "ng");
     }
@@ -1891,13 +1934,6 @@ const LessonApp = {
     this.updatePracticeClearButton();
     this.buildPracticeNav();
   },
-
-  revealPracticeAnswer() {
-    const practice = this.getCurrentPractice();
-    if (!practice) return;
-    const q = practice.questions[this.activePracticeIdx];
-
-    this.practiceRevealed = true;
 
     if (q.type === "choice") {
       const correctText = Array.isArray(q.choices) ? q.choices[q.answerIndex] : "";
@@ -2061,11 +2097,18 @@ const DrillApp = {
     this.setResult(`ヒント：${d.hint}`, "warn");
   },
 
+  resetProgress() {
+    this.solvedIds = new Set();
+    this.loadDrill(0);
+  },
+
   handleAnswer(move) {
     if (this.answered) return;
     const d = DRILLS_DATA[this.currentIdx];
     const isCorrect = d.answers.some(([r, c]) => r === move.r && c === move.c);
     const picked = Othello.coordLabel(move.r, move.c);
+
+    SoundManager.playPlace();
 
     this.answered = true;
     this.board = Othello.applyMove(this.board, move.r, move.c, d.turn, move.flips);
@@ -2075,9 +2118,11 @@ const DrillApp = {
     if (isCorrect) {
       this.solvedIds.add(d.id);
       this.badSet = null;
+      SoundManager.playCorrect(0.06);
       this.setResult(`正解！（${picked}） ${d.explanation}`, "ok");
     } else {
       this.badSet = new Set([`${move.r},${move.c}`]);
+      SoundManager.playWrong(0.06);
       this.setResult(`惜しい！（選択：${picked}） ${d.explanation}`, "ng");
     }
 
@@ -2101,6 +2146,265 @@ const DrillApp = {
   }
 };
 
+/* -------------------- 効果音マネージャ（Web Audio API） -------------------- */
+const SoundManager = {
+  ctx: null,
+  enabled: true,
+  volume: 0.5,
+
+  setEnabled(flag) {
+    this.enabled = Boolean(flag);
+  },
+
+  setVolume(vol01) {
+    const n = Number(vol01);
+    if (Number.isFinite(n)) {
+      this.volume = Math.max(0, Math.min(1, n));
+    }
+  },
+
+  ensureContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  playPlace(force = false) {
+    if (!force && (!this.enabled || this.volume <= 0)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const gainLevel = Math.max(0.01, (force && this.volume <= 0 ? 0.5 : this.volume) * 0.35);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.045);
+
+      gain.gain.setValueAtTime(gainLevel, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } catch (e) {
+      // 再生不可環境では無音で継続
+    }
+  },
+
+  playCorrect(delaySec = 0, force = false) {
+    if (!force && (!this.enabled || this.volume <= 0)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const start = ctx.currentTime + Math.max(0, delaySec);
+      const gainLevel = Math.max(0.01, (force && this.volume <= 0 ? 0.5 : this.volume) * 0.28);
+      const notes = [
+        { freq: 587.33, offset: 0, dur: 0.11 },
+        { freq: 880.0, offset: 0.09, dur: 0.2 }
+      ];
+
+      notes.forEach(n => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, start + n.offset);
+
+        gain.gain.setValueAtTime(0.001, start + n.offset);
+        gain.gain.linearRampToValueAtTime(gainLevel, start + n.offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + n.offset + n.dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start + n.offset);
+        osc.stop(start + n.offset + n.dur + 0.01);
+      });
+    } catch (e) {
+      // 再生不可環境では無音で継続
+    }
+  },
+
+  playWrong(delaySec = 0, force = false) {
+    if (!force && (!this.enabled || this.volume <= 0)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const start = ctx.currentTime + Math.max(0, delaySec);
+      const gainLevel = Math.max(0.01, (force && this.volume <= 0 ? 0.5 : this.volume) * 0.24);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(220, start);
+      osc.frequency.exponentialRampToValueAtTime(165, start + 0.16);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(gainLevel, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.19);
+    } catch (e) {
+      // 再生不可環境では無音で継続
+    }
+  }
+};
+
+/* -------------------- 設定画面コントローラ（#tab-settings） -------------------- */
+const SettingsApp = {
+  STORAGE_KEY: "othello_app_settings_v1",
+  THEME_LABELS: {
+    light: "ライト",
+    dark: "ダーク",
+    green: "グリーン"
+  },
+  state: {
+    theme: "light",
+    soundEnabled: true,
+    soundVolume: 50
+  },
+
+  init() {
+    this.loadSettings();
+    this.applyTheme(this.state.theme);
+    this.applySound();
+    this.bindEvents();
+  },
+
+  loadSettings() {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+
+      if (parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "green") {
+        this.state.theme = parsed.theme;
+      }
+      if (typeof parsed.soundEnabled === "boolean") {
+        this.state.soundEnabled = parsed.soundEnabled;
+      }
+      if (typeof parsed.soundVolume === "number" && Number.isFinite(parsed.soundVolume)) {
+        this.state.soundVolume = Math.max(0, Math.min(100, Math.round(parsed.soundVolume)));
+      }
+    } catch (e) {
+      // 保存不可環境・旧データ破損でも初期値で動作
+    }
+  },
+
+  saveSettings() {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
+    } catch (e) {
+      // 保存不可環境でもメモリ上で動作継続
+    }
+  },
+
+  applyTheme(theme) {
+    const safeTheme = (theme === "dark" || theme === "green") ? theme : "light";
+    this.state.theme = safeTheme;
+    document.documentElement.setAttribute("data-theme", safeTheme);
+
+    const badge = document.getElementById("settings-theme-current");
+    if (badge) badge.textContent = this.THEME_LABELS[safeTheme] || "ライト";
+
+    document.querySelectorAll(".theme-btn").forEach(btn => {
+      const isSelected = btn.dataset.themeChoice === safeTheme;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    });
+  },
+
+  applySound() {
+    SoundManager.setEnabled(this.state.soundEnabled);
+    SoundManager.setVolume(this.state.soundVolume / 100);
+
+    const toggleEl = document.getElementById("opt-sound-enabled");
+    const sliderEl = document.getElementById("opt-sound-volume");
+    const valEl = document.getElementById("sound-volume-val");
+    const badgeEl = document.getElementById("settings-sound-badge");
+
+    if (toggleEl) toggleEl.checked = this.state.soundEnabled;
+    if (sliderEl) sliderEl.value = String(this.state.soundVolume);
+    if (valEl) valEl.textContent = `${this.state.soundVolume}%`;
+    if (badgeEl) badgeEl.textContent = this.state.soundEnabled ? "ON" : "OFF";
+  },
+
+  bindEvents() {
+    // テーマ切替
+    document.querySelectorAll(".theme-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        this.applyTheme(btn.dataset.themeChoice);
+        this.saveSettings();
+      });
+    });
+
+    // 効果音 ON / OFF
+    const toggleEl = document.getElementById("opt-sound-enabled");
+    if (toggleEl) {
+      toggleEl.addEventListener("change", () => {
+        this.state.soundEnabled = toggleEl.checked;
+        this.applySound();
+        this.saveSettings();
+      });
+    }
+
+    // 音量スライダー
+    const sliderEl = document.getElementById("opt-sound-volume");
+    if (sliderEl) {
+      sliderEl.addEventListener("input", () => {
+        this.state.soundVolume = Math.max(0, Math.min(100, Number(sliderEl.value) || 0));
+        this.applySound();
+        this.saveSettings();
+      });
+    }
+
+    // 試聴テストボタン
+    const btnPlace = document.getElementById("btn-test-place");
+    const btnCorrect = document.getElementById("btn-test-correct");
+    const btnWrong = document.getElementById("btn-test-wrong");
+    if (btnPlace) btnPlace.addEventListener("click", () => SoundManager.playPlace(true));
+    if (btnCorrect) btnCorrect.addEventListener("click", () => SoundManager.playCorrect(0, true));
+    if (btnWrong) btnWrong.addEventListener("click", () => SoundManager.playWrong(0, true));
+
+    // 学習進捗リセット
+    const resetBtn = document.getElementById("btn-reset-progress");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => this.resetLearningProgress());
+    }
+  },
+
+  resetLearningProgress() {
+    const ok = window.confirm("これまでの学習進捗をすべて初期化しますか？この操作は元に戻せません。");
+    if (!ok) return;
+
+    LessonApp.resetProgress();
+    DrillApp.resetProgress();
+
+    const msgEl = document.getElementById("settings-reset-msg");
+    if (msgEl) {
+      msgEl.style.display = "block";
+      msgEl.className = "status-box ok";
+      msgEl.textContent = "学習進捗を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
+    }
+  }
+};
+
 /* -------------------- タブ切り替え・初期化 -------------------- */
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -2112,6 +2416,23 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+const settingsBtn = document.getElementById("btn-settings");
+if (settingsBtn) {
+  settingsBtn.addEventListener("click", () => {
+    const settingsPanel = document.getElementById("tab-settings");
+    const isOpen = settingsPanel && settingsPanel.classList.contains("active");
+    if (isOpen) {
+      switchTab(lastMainTab);
+      if (lastMainTab === "lesson" && LessonApp.view === "overview") {
+        LessonApp.renderOverview();
+      }
+    } else {
+      switchTab("settings");
+    }
+  });
+}
+
+SettingsApp.init();
 PlayApp.init();
 LessonApp.init();
 DrillApp.init();

@@ -9,10 +9,18 @@
 <body>
 
 <header>
-  <div class="brand">
-    <span class="brand-icon"></span>
-    <span>オセロ学習ツール</span>
-    <span class="version-badge">v1.1</span>
+  <div class="header-left">
+    <button type="button" class="settings-icon-btn" id="btn-settings" aria-label="設定" title="設定" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+    <div class="brand">
+      <span class="brand-icon"></span>
+      <span>オセロ学習ツール</span>
+      <span class="version-badge">v1.1</span>
+    </div>
   </div>
   <div class="header-right">
     <nav class="tabs" role="tablist">
@@ -20,84 +28,10 @@
       <button class="tab-btn" data-tab="practice">2. 問題（演習）</button>
       <button class="tab-btn" data-tab="play">3. 対戦</button>
     </nav>
-    <button class="book-toggle-pill" id="btn-toggle-book-panel" title="Book読込・診断パネルを開閉">
-      <span>📖</span>
-      <span id="header-book-summary">Book: 未読込</span>
-      <span id="header-book-arrow">▲</span>
-    </button>
   </div>
 </header>
 
 <main>
-  <!-- ==================== BOOK LOADER & DIAGNOSTICS PANEL ==================== -->
-  <section class="book-panel" id="book-panel">
-    <div class="book-panel-head">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span style="font-weight:700;color:var(--accent);font-size:0.95rem;">📖 ローカル Book（book.dat）読込・診断</span>
-        <span class="diag-badge idle" id="book-status-badge">未読込</span>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button class="btn btn-sm" id="btn-copy-diag" disabled>診断情報をコピー</button>
-        <button class="btn btn-sm btn-danger" id="btn-clear-book" disabled>解除・削除</button>
-        <button class="btn btn-sm" id="btn-collapse-book">折りたたむ</button>
-      </div>
-    </div>
-
-    <div class="book-panel-body">
-      <!-- 左：ファイル選択 & D&D -->
-      <div>
-        <div class="dropzone" id="book-dropzone">
-          <div class="dropzone-title">book.dat をここにドラッグ＆ドロップ</div>
-          <div class="dropzone-sub">file:// 直開きでも動作します（Edax互換 .dat / .book）</div>
-          <input type="file" id="book-file-input" accept=".dat,.book" style="display:none;">
-          <button class="btn btn-primary" id="btn-pick-book">book.dat を読み込む</button>
-        </div>
-
-        <div class="progress-wrap" id="book-progress-wrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;">
-            <span id="book-progress-text">読み込み中…</span>
-            <button class="btn btn-sm btn-danger" id="btn-abort-book">中止</button>
-          </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill" id="book-progress-bar"></div>
-          </div>
-        </div>
-
-        <div class="status-box warn" id="book-size-warn" style="display:none;margin-top:10px;font-size:0.8rem;"></div>
-      </div>
-
-      <!-- 右：診断情報 -->
-      <div class="diag-box">
-        <div class="diag-grid">
-          <div>
-            <span class="diag-label">ファイル名</span>
-            <span class="diag-val" id="diag-name">（未選択）</span>
-          </div>
-          <div>
-            <span class="diag-label">ファイルサイズ</span>
-            <span class="diag-val" id="diag-size">—</span>
-          </div>
-          <div>
-            <span class="diag-label">判定結果 / バージョン</span>
-            <span class="diag-val" id="diag-format">待機中</span>
-          </div>
-          <div>
-            <span class="diag-label">登録局面数 / 保存状態</span>
-            <span class="diag-val" id="diag-count">—</span>
-          </div>
-        </div>
-
-        <div class="status-box" id="diag-message" style="min-height:auto;padding:8px 10px;font-size:0.82rem;">
-          book.dat を選択すると、先頭64バイトの診断とEdaxバイナリ構造の厳格チェックを実行します。
-        </div>
-
-        <div style="margin-top:8px;">
-          <span class="diag-label">ファイル先頭64バイト（16進数ダンプ / ASCII）</span>
-          <pre class="hex-dump" id="diag-hexdump">（ファイル未選択）</pre>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ==================== TAB 1: 授業（Step 2：初級者向け） ==================== -->
   <section id="tab-lesson" class="tab-panel active">
@@ -436,6 +370,169 @@
           <p class="sub-note">※「📖」は読み込んだBookの石差（現在手番視点）。未登録の局面では推測表示を行いません。「参考値（簡易AI）」は内蔵JSロジックの目安です。</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 設定（#tab-settings） ==================== -->
+  <section id="tab-settings" class="tab-panel" aria-label="アプリ設定">
+    <div class="settings-header">
+      <h2 class="settings-title">設定</h2>
+      <p class="settings-lead">テーマ・効果音・Book読込・学習データを管理します。</p>
+    </div>
+
+    <div class="settings-grid">
+      <!-- 1. 画面テーマ設定 -->
+      <div class="panel settings-section">
+        <div class="panel-title">
+          <span>画面テーマ</span>
+          <span class="version-badge" id="settings-theme-current">ライト</span>
+        </div>
+        <p class="settings-desc">画面全体の配色を切り替えます。選択したテーマは自動保存されます。</p>
+        <div class="theme-selector" role="radiogroup" aria-label="画面テーマ選択">
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false">
+            <span class="theme-swatch theme-swatch-light"></span>
+            <span class="theme-btn-text">
+              <strong>ライト</strong>
+              <small>標準の明るいフラットデザイン</small>
+            </span>
+          </button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">
+            <span class="theme-swatch theme-swatch-dark"></span>
+            <span class="theme-btn-text">
+              <strong>ダーク</strong>
+              <small>目に優しい暗色テーマ</small>
+            </span>
+          </button>
+          <button type="button" class="theme-btn" data-theme-choice="green" aria-pressed="false">
+            <span class="theme-swatch theme-swatch-green"></span>
+            <span class="theme-btn-text">
+              <strong>グリーン</strong>
+              <small>盤面になじむクラシックグリーン</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. 音声設定 -->
+      <div class="panel settings-section">
+        <div class="panel-title">
+          <span>効果音（Web Audio）</span>
+          <span class="version-badge" id="settings-sound-badge">ON</span>
+        </div>
+        <p class="settings-desc">外部ファイルを使わずブラウザ内で合成音を再生します。</p>
+
+        <div class="card">
+          <label class="toggle-item">
+            <span>効果音を再生する</span>
+            <input type="checkbox" id="opt-sound-enabled" checked>
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="sound-volume-head">
+            <label for="opt-sound-volume">音量</label>
+            <strong id="sound-volume-val">50%</strong>
+          </div>
+          <input type="range" id="opt-sound-volume" class="volume-slider" min="0" max="100" step="1" value="50" aria-label="効果音の音量">
+        </div>
+
+        <div class="sound-test-row">
+          <span class="sound-test-label">試聴テスト：</span>
+          <button type="button" class="btn btn-sm" id="btn-test-place">石の音</button>
+          <button type="button" class="btn btn-sm" id="btn-test-correct">正解音</button>
+          <button type="button" class="btn btn-sm" id="btn-test-wrong">不正解音</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Book読込・診断パネル（book.js 互換維持のため既存ID・構造をそのまま移設） -->
+    <div style="display:none;" aria-hidden="true">
+      <button class="book-toggle-pill" id="btn-toggle-book-panel" type="button">
+        <span>📖</span>
+        <span id="header-book-summary">Book: 未読込</span>
+        <span id="header-book-arrow">▲</span>
+      </button>
+    </div>
+
+    <section class="book-panel" id="book-panel">
+      <div class="book-panel-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-weight:700;color:var(--accent);font-size:0.95rem;">📖 ローカル Book（book.dat）読込・診断</span>
+          <span class="diag-badge idle" id="book-status-badge">未読込</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-sm" id="btn-copy-diag" disabled>診断情報をコピー</button>
+          <button class="btn btn-sm btn-danger" id="btn-clear-book" disabled>解除・削除</button>
+          <button class="btn btn-sm" id="btn-collapse-book">折りたたむ</button>
+        </div>
+      </div>
+
+      <div class="book-panel-body">
+        <!-- 左：ファイル選択 & D&D -->
+        <div>
+          <div class="dropzone" id="book-dropzone">
+            <div class="dropzone-title">book.dat をここにドラッグ＆ドロップ</div>
+            <div class="dropzone-sub">file:// 直開きでも動作します（Edax互換 .dat / .book）</div>
+            <input type="file" id="book-file-input" accept=".dat,.book" style="display:none;">
+            <button class="btn btn-primary" id="btn-pick-book">book.dat を読み込む</button>
+          </div>
+
+          <div class="progress-wrap" id="book-progress-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;">
+              <span id="book-progress-text">読み込み中…</span>
+              <button class="btn btn-sm btn-danger" id="btn-abort-book">中止</button>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="book-progress-bar"></div>
+            </div>
+          </div>
+
+          <div class="status-box warn" id="book-size-warn" style="display:none;margin-top:10px;font-size:0.8rem;"></div>
+        </div>
+
+        <!-- 右：診断情報 -->
+        <div class="diag-box">
+          <div class="diag-grid">
+            <div>
+              <span class="diag-label">ファイル名</span>
+              <span class="diag-val" id="diag-name">（未選択）</span>
+            </div>
+            <div>
+              <span class="diag-label">ファイルサイズ</span>
+              <span class="diag-val" id="diag-size">—</span>
+            </div>
+            <div>
+              <span class="diag-label">判定結果 / バージョン</span>
+              <span class="diag-val" id="diag-format">待機中</span>
+            </div>
+            <div>
+              <span class="diag-label">登録局面数 / 保存状態</span>
+              <span class="diag-val" id="diag-count">—</span>
+            </div>
+          </div>
+
+          <div class="status-box" id="diag-message" style="min-height:auto;padding:8px 10px;font-size:0.82rem;">
+            book.dat を選択すると、先頭64バイトの診断とEdaxバイナリ構造の厳格チェックを実行します。
+          </div>
+
+          <div style="margin-top:8px;">
+            <span class="diag-label">ファイル先頭64バイト（16進数ダンプ / ASCII）</span>
+            <pre class="hex-dump" id="diag-hexdump">（ファイル未選択）</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. データ管理（学習進捗リセット） -->
+    <div class="panel settings-section">
+      <div class="panel-title">
+        <span>データ管理</span>
+      </div>
+      <p class="settings-desc">授業のクリア記録と演習問題のクリア記録をすべて初期化します（テーマ設定・音声設定・読み込み済みのBookデータは保持されます）。</p>
+      <div class="control-row" style="margin-bottom:0;">
+        <button type="button" class="btn btn-danger" id="btn-reset-progress">学習進捗をリセット</button>
+      </div>
+      <div class="status-box" id="settings-reset-msg" style="display:none;margin-top:10px;"></div>
     </div>
   </section>
 </main>
