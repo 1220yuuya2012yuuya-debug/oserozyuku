@@ -947,16 +947,13 @@ const HomeApp = {
     document.querySelectorAll("[data-home-nav]").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.homeNav;
-        const playMode = btn.dataset.playMode;
         if (!target) return;
         DrawerUI.close();
         switchTab(target);
         if (target === "lesson" && LessonApp.view === "overview") {
           LessonApp.renderOverview();
         } else if (target === "play") {
-          if (playMode === "step3") PlayApp.openStep3Mode();
-          else if (playMode === "online") PlayApp.openOnlineMode();
-          else PlayApp.openFreeMode();
+          PlayApp.openFreeMode();
         }
         window.scrollTo({ top: 0, behavior: "auto" });
       });
@@ -1209,16 +1206,25 @@ const HomeApp = {
 /* -------------------- ドロワーメニューコントローラ -------------------- */
 const DrawerUI = {
   isOpen: false,
+  playSubmenuOpen: false,
   drawerEl: null,
   overlayEl: null,
   menuBtn: null,
   closeBtn: null,
+  playGroupEl: null,
+  playToggleBtn: null,
+  playSubmenuEl: null,
+  playChevronEl: null,
 
   init() {
     this.drawerEl = document.getElementById("app-drawer");
     this.overlayEl = document.getElementById("drawer-overlay");
     this.menuBtn = document.getElementById("btn-menu");
     this.closeBtn = document.getElementById("btn-drawer-close");
+    this.playGroupEl = document.getElementById("drawer-play-group");
+    this.playToggleBtn = document.getElementById("btn-drawer-play-toggle");
+    this.playSubmenuEl = document.getElementById("drawer-play-submenu");
+    this.playChevronEl = document.getElementById("drawer-play-chevron");
 
     if (this.menuBtn) {
       this.menuBtn.addEventListener("click", () => this.toggle());
@@ -1228,6 +1234,9 @@ const DrawerUI = {
     }
     if (this.overlayEl) {
       this.overlayEl.addEventListener("click", () => this.close());
+    }
+    if (this.playToggleBtn) {
+      this.playToggleBtn.addEventListener("click", () => this.togglePlaySubmenu());
     }
 
     document.querySelectorAll(".drawer-item").forEach(item => {
@@ -1254,12 +1263,36 @@ const DrawerUI = {
         this.close();
       }
     });
+
+    this.setPlaySubmenuOpen(false);
+  },
+
+  setPlaySubmenuOpen(isOpen) {
+    this.playSubmenuOpen = Boolean(isOpen);
+    if (this.playGroupEl) {
+      this.playGroupEl.classList.toggle("is-open", this.playSubmenuOpen);
+    }
+    if (this.playToggleBtn) {
+      this.playToggleBtn.setAttribute("aria-expanded", this.playSubmenuOpen ? "true" : "false");
+    }
+    if (this.playSubmenuEl) {
+      this.playSubmenuEl.setAttribute("aria-hidden", this.playSubmenuOpen ? "false" : "true");
+    }
+    if (this.playChevronEl) {
+      this.playChevronEl.textContent = this.playSubmenuOpen ? "▾" : "▸";
+    }
+  },
+
+  togglePlaySubmenu() {
+    this.setPlaySubmenuOpen(!this.playSubmenuOpen);
   },
 
   open() {
     if (!this.drawerEl || !this.overlayEl) return;
     GlossaryUI.close();
     this.isOpen = true;
+    this.setPlaySubmenuOpen(currentActiveTab === "play");
+    updateDrawerActiveState();
     this.drawerEl.classList.add("is-open");
     this.drawerEl.setAttribute("aria-hidden", "false");
     this.overlayEl.classList.add("is-open");
@@ -1676,6 +1709,11 @@ function updateDrawerActiveState() {
     }
     item.classList.toggle("active", isActive);
   });
+
+  const playToggleBtn = document.getElementById("btn-drawer-play-toggle");
+  if (playToggleBtn) {
+    playToggleBtn.classList.toggle("active", currentActiveTab === "play");
+  }
 }
 
 function switchTab(target) {
@@ -1835,12 +1873,14 @@ function renderBoardElement(containerId, board, options = {}) {
 /* -------------------- 友達とパーティコード対戦（PeerJS / WebRTC） -------------------- */
 const OnlineMatch = {
   ROOM_PREFIX: "othello-app-room-",
+  DEFAULT_PEER_NAME: "相手",
   peer: null,
   conn: null,
   state: "idle", // "idle" | "creating" | "waiting" | "connecting" | "playing"
   role: null,    // "host" | "guest" | null
   roomCode: "",
   myColor: BLACK,
+  peerName: "相手",
   manualClose: false,
   retryCount: 0,
   connectTimeout: null,
@@ -1848,6 +1888,20 @@ const OnlineMatch = {
   rematchRequestedByMe: false,
   rematchRequestedByPeer: false,
   gameStarted: false,
+
+  getPeerDisplayName() {
+    const cleaned = (typeof SettingsApp !== "undefined" && typeof SettingsApp.sanitizePlayerName === "function")
+      ? SettingsApp.sanitizePlayerName(this.peerName)
+      : String(this.peerName || "").trim().slice(0, 12);
+    return cleaned || this.DEFAULT_PEER_NAME;
+  },
+
+  sendHello() {
+    const myName = (typeof SettingsApp !== "undefined" && typeof SettingsApp.getPlayerName === "function")
+      ? SettingsApp.getPlayerName()
+      : "あなた";
+    return this.send({ type: "hello", name: myName });
+  },
 
   init() {
     const btnCreate = document.getElementById("btn-online-create");
@@ -2084,6 +2138,7 @@ const OnlineMatch = {
 
   attachConnection(conn) {
     this.conn = conn;
+    this.peerName = this.DEFAULT_PEER_NAME;
     let opened = false;
 
     const onOpen = () => {
@@ -2093,6 +2148,9 @@ const OnlineMatch = {
       this.state = "playing";
       this.rematchRequestedByMe = false;
       this.rematchRequestedByPeer = false;
+
+      // 接続確立時にお互いのプレイヤー名を交換
+      this.sendHello();
 
       if (this.role === "host") {
         this.myColor = BLACK;
@@ -2135,6 +2193,18 @@ const OnlineMatch = {
   handleIncomingData(data) {
     if (!data || typeof data !== "object") return;
 
+    if (data.type === "hello") {
+      const incoming = (typeof SettingsApp !== "undefined" && typeof SettingsApp.sanitizePlayerName === "function")
+        ? SettingsApp.sanitizePlayerName(data.name)
+        : String(data.name || "").trim().slice(0, 12);
+      this.peerName = incoming || this.DEFAULT_PEER_NAME;
+      this.syncUI();
+      if (PlayApp.playMode === "online") {
+        PlayApp.render();
+      }
+      return;
+    }
+
     if (data.type === "start") {
       const hostColor = data.hostColor === WHITE ? WHITE : BLACK;
       const guestColor = Othello.opponent(hostColor);
@@ -2143,6 +2213,7 @@ const OnlineMatch = {
       this.gameStarted = true;
       this.rematchRequestedByMe = false;
       this.rematchRequestedByPeer = false;
+      this.sendHello();
       this.syncUI();
       PlayApp.startOnlineMatch(this.myColor, false);
       return;
@@ -2334,10 +2405,14 @@ const OnlineMatch = {
   },
 
   updateTurnUI() {
+    const myName = (typeof SettingsApp !== "undefined" && typeof SettingsApp.getPlayerName === "function")
+      ? SettingsApp.getPlayerName()
+      : "あなた";
+    const oppName = this.getPeerDisplayName();
     const colorBadge = document.getElementById("online-my-color-badge");
     const turnBadge = document.getElementById("online-turn-badge");
     if (colorBadge) {
-      colorBadge.textContent = this.myColor === BLACK ? "あなた：黒（先手）" : "あなた：白（後手）";
+      colorBadge.textContent = this.myColor === BLACK ? `${myName}：黒（先手）` : `${myName}：白（後手）`;
     }
     if (turnBadge) {
       if (!this.isPlaying()) {
@@ -2347,10 +2422,10 @@ const OnlineMatch = {
         turnBadge.textContent = "終局";
         turnBadge.className = "online-turn-pill is-gameover";
       } else if (PlayApp.turn === this.myColor) {
-        turnBadge.textContent = "あなたの手番";
+        turnBadge.textContent = `${myName}の手番`;
         turnBadge.className = "online-turn-pill is-my-turn";
       } else {
-        turnBadge.textContent = "相手の手番";
+        turnBadge.textContent = `${oppName}の手番`;
         turnBadge.className = "online-turn-pill is-opp-turn";
       }
     }
@@ -2359,6 +2434,7 @@ const OnlineMatch = {
   syncUI() {
     const available = this.isAvailable();
     const offlineNote = document.getElementById("online-offline-note");
+    const nameBar = document.getElementById("online-name-bar");
     const lobby = document.getElementById("online-lobby");
     const waiting = document.getElementById("online-waiting");
     const connectedBar = document.getElementById("online-connected-bar");
@@ -2379,10 +2455,12 @@ const OnlineMatch = {
     if (btnJoin) btnJoin.disabled = disableLobbyInputs;
     if (codeInput) codeInput.disabled = disableLobbyInputs;
 
+    const showLobby = this.state === "idle" || this.state === "creating" || this.state === "connecting";
+    if (nameBar) {
+      nameBar.style.display = showLobby ? "flex" : "none";
+    }
     if (lobby) {
-      lobby.style.display = (this.state === "idle" || this.state === "creating" || this.state === "connecting")
-        ? "grid"
-        : "none";
+      lobby.style.display = showLobby ? "grid" : "none";
     }
     if (waiting) {
       waiting.style.display = this.state === "waiting" ? "flex" : "none";
@@ -2565,12 +2643,26 @@ const PlayApp = {
     select.value = this.step3BlockId;
   },
 
+  getMyDisplayName() {
+    if (typeof SettingsApp !== "undefined" && typeof SettingsApp.getPlayerName === "function") {
+      return SettingsApp.getPlayerName();
+    }
+    return "あなた";
+  },
+
   getCpuDisplayName() {
     if (this.playMode === "step3") {
       const profile = OthelloAI.getStep3CpuProfile(this.step3BlockId);
       return profile.name;
     }
     return "CPU";
+  },
+
+  getOnlinePeerDisplayName() {
+    if (typeof OnlineMatch !== "undefined" && typeof OnlineMatch.getPeerDisplayName === "function") {
+      return OnlineMatch.getPeerDisplayName();
+    }
+    return "相手";
   },
 
   saveFreeAssistOptions() {
@@ -2920,12 +3012,14 @@ const PlayApp = {
     this.resultRecorded = false;
 
     this.syncModeUI();
+    const myName = this.getMyDisplayName();
+    const oppName = this.getOnlinePeerDisplayName();
     const colorText = this.humanColor === BLACK ? "黒（先手）" : "白（後手）";
     const prefix = isRematch ? "先後交代で再戦スタート！" : "友達と接続しました！";
     const turnNote = this.turn === this.humanColor
-      ? "あなたの手番です。盤面の合法手をタップしてください。"
-      : "相手（黒）の手番を待っています…";
-    this.setStatus(`${prefix} あなたは ${colorText} です。${turnNote}`, "ok");
+      ? `${myName}の手番です。盤面の合法手をタップしてください。`
+      : `${oppName}（黒）の手番を待っています…`;
+    this.setStatus(`${prefix} ${myName}は ${colorText} です。${turnNote}`, "ok");
     this.render();
   },
 
@@ -2945,14 +3039,15 @@ const PlayApp = {
     this.gameOver = false;
     this.resultRecorded = false;
 
+    const myName = this.getMyDisplayName();
     const cpuName = this.getCpuDisplayName();
-    document.getElementById("label-black").textContent = this.humanColor === BLACK ? "黒（あなた）" : `黒（${cpuName}）`;
-    document.getElementById("label-white").textContent = this.humanColor === WHITE ? "白（あなた）" : `白（${cpuName}）`;
+    document.getElementById("label-black").textContent = this.humanColor === BLACK ? `黒（${myName}）` : `黒（${cpuName}）`;
+    document.getElementById("label-white").textContent = this.humanColor === WHITE ? `白（${myName}）` : `白（${cpuName}）`;
 
     if (this.turn === this.humanColor) {
       const initMsg = this.playMode === "step3"
-        ? `練習試合スタート（対戦相手：${cpuName}）。あなたの番です。`
-        : "あなたの番です。盤面の合法手をクリックしてください。";
+        ? `練習試合スタート（対戦相手：${cpuName}）。${myName}の手番です。`
+        : `${myName}の手番です。盤面の合法手をクリックしてください。`;
       this.history = [this.createSnapshot(initMsg, "")];
       this.historyIdx = 0;
       this.setStatus(initMsg);
@@ -3008,39 +3103,43 @@ const PlayApp = {
     this.board = Othello.applyMove(this.board, r, c, mover, flips);
     this.lastMove = [r, c];
 
+    const myName = this.getMyDisplayName();
+    const oppName = this.getOnlinePeerDisplayName();
     const nextPlayer = Othello.opponent(mover);
     const nextMoves = Othello.getValidMoves(this.board, nextPlayer);
     const curMoves = Othello.getValidMoves(this.board, mover);
     const coord = Othello.coordLabel(r, c);
-    const moverName = mover === this.humanColor ? "あなた" : "相手";
+    const moverName = mover === this.humanColor ? myName : oppName;
 
     if (nextMoves.length > 0) {
       this.turn = nextPlayer;
       const turnNote = this.turn === this.humanColor
-        ? "あなたの手番です。"
-        : "相手の手番を待っています…";
+        ? `${myName}の手番です。`
+        : `${oppName}の手番を待っています…`;
       this.setStatus(`${moverName}が ${coord} に打ちました。${turnNote}`, "");
       this.render();
     } else if (curMoves.length > 0) {
-      const passedName = nextPlayer === this.humanColor ? "あなた" : "相手";
+      const passedName = nextPlayer === this.humanColor ? myName : oppName;
       this.turn = mover;
       const contNote = this.turn === this.humanColor
-        ? "引き続きあなたの手番です。"
-        : "引き続き相手の手番です…";
+        ? `引き続き${myName}の手番です。`
+        : `引き続き${oppName}の手番です…`;
       this.setStatus(`${passedName}は打てる場所がないためパス！${contNote}`, "warn");
       this.render();
     } else {
       this.gameOver = true;
       const { black, white } = Othello.countDiscs(this.board);
+      const blackName = this.humanColor === BLACK ? myName : oppName;
+      const whiteName = this.humanColor === WHITE ? myName : oppName;
       const myCount = this.humanColor === BLACK ? black : white;
       const oppCount = this.humanColor === BLACK ? white : black;
-      let msg = `終局！ 黒 ${black} − 白 ${white}：`;
+      let msg = `終局！ ● ${blackName} ${black} − ${white} ${whiteName} ○：`;
       let type = "";
       if (myCount > oppCount) {
-        msg += "あなたの勝ちです！";
+        msg += `${myName}の勝ちです！`;
         type = "ok";
       } else if (myCount < oppCount) {
-        msg += "相手の勝ちです。";
+        msg += `${oppName}の勝ちです。`;
         type = "ng";
       } else {
         msg += "引き分けです！";
@@ -3055,6 +3154,7 @@ const PlayApp = {
 
   executeMove(move) {
     const mover = this.turn;
+    const myName = this.getMyDisplayName();
     const cpuName = this.getCpuDisplayName();
     this.hintCoord = null;
     SoundManager.playPlace();
@@ -3065,12 +3165,12 @@ const PlayApp = {
     const nextMoves = Othello.getValidMoves(this.board, nextPlayer);
     const curMoves = Othello.getValidMoves(this.board, mover);
     const coord = Othello.coordLabel(move.r, move.c);
-    const moverName = mover === this.humanColor ? "あなた" : cpuName;
+    const moverName = mover === this.humanColor ? myName : cpuName;
 
     if (nextMoves.length > 0) {
       this.turn = nextPlayer;
       if (this.turn === this.humanColor) {
-        const msg = `${moverName}が ${coord} に打ちました。あなたの番です。`;
+        const msg = `${moverName}が ${coord} に打ちました。${myName}の手番です。`;
         this.pushHistory(msg, "");
         this.setStatus(msg);
         this.render();
@@ -3082,10 +3182,10 @@ const PlayApp = {
         this.scheduleCpu();
       }
     } else if (curMoves.length > 0) {
-      const passedName = nextPlayer === this.humanColor ? "あなた" : cpuName;
+      const passedName = nextPlayer === this.humanColor ? myName : cpuName;
       this.turn = mover;
       if (this.turn === this.humanColor) {
-        const msg = `${passedName}は打てる場所がないためパス！引き続きあなたの番です。`;
+        const msg = `${passedName}は打てる場所がないためパス！引き続き${myName}の手番です。`;
         this.pushHistory(msg, "warn");
         this.setStatus(msg, "warn");
         this.render();
@@ -3099,13 +3199,15 @@ const PlayApp = {
     } else {
       this.gameOver = true;
       const { black, white } = Othello.countDiscs(this.board);
+      const blackName = this.humanColor === BLACK ? myName : cpuName;
+      const whiteName = this.humanColor === WHITE ? myName : cpuName;
       const myCount = this.humanColor === BLACK ? black : white;
       const cpuCount = this.humanColor === BLACK ? white : black;
-      let msg = `終局！ 黒 ${black} − 白 ${white}：`;
+      let msg = `終局！ ● ${blackName} ${black} − ${white} ${whiteName} ○：`;
       let type = "";
       let outcome = "draw";
       if (myCount > cpuCount) {
-        msg += "あなたの勝ちです！";
+        msg += `${myName}の勝ちです！`;
         type = "ok";
         outcome = "win";
       } else if (myCount < cpuCount) {
@@ -3156,6 +3258,9 @@ const PlayApp = {
   render() {
     const isOnline = this.playMode === "online";
     const isOnlinePlaying = isOnline && typeof OnlineMatch !== "undefined" && OnlineMatch.isPlaying();
+    const myName = this.getMyDisplayName();
+    const cpuName = this.getCpuDisplayName();
+    const oppName = this.getOnlinePeerDisplayName();
 
     const { black, white } = Othello.countDiscs(this.board);
     const blackMoves = Othello.getValidMoves(this.board, BLACK);
@@ -3168,12 +3273,15 @@ const PlayApp = {
     const labelWhite = document.getElementById("label-white");
     if (isOnline) {
       if (isOnlinePlaying) {
-        if (labelBlack) labelBlack.textContent = this.humanColor === BLACK ? "黒（あなた）" : "黒（友達）";
-        if (labelWhite) labelWhite.textContent = this.humanColor === WHITE ? "白（あなた）" : "白（友達）";
+        if (labelBlack) labelBlack.textContent = this.humanColor === BLACK ? `黒（${myName}）` : `黒（${oppName}）`;
+        if (labelWhite) labelWhite.textContent = this.humanColor === WHITE ? `白（${myName}）` : `白（${oppName}）`;
       } else {
         if (labelBlack) labelBlack.textContent = "黒（ホスト）";
         if (labelWhite) labelWhite.textContent = "白（ゲスト）";
       }
+    } else {
+      if (labelBlack) labelBlack.textContent = this.humanColor === BLACK ? `黒（${myName}）` : `黒（${cpuName}）`;
+      if (labelWhite) labelWhite.textContent = this.humanColor === WHITE ? `白（${myName}）` : `白（${cpuName}）`;
     }
 
     const bookBox = document.getElementById("play-book-box");
@@ -3188,7 +3296,7 @@ const PlayApp = {
       document.getElementById("box-white").classList.toggle("active-turn", isOnlinePlaying && !this.gameOver && this.turn === WHITE);
       document.getElementById("play-turn-label").textContent = !isOnlinePlaying
         ? "未接続"
-        : (this.gameOver ? "終局" : (this.turn === this.humanColor ? "あなたの手番" : "相手の手番"));
+        : (this.gameOver ? "終局" : (this.turn === this.humanColor ? `${myName}の手番` : `${oppName}の手番`));
 
       if (typeof OnlineMatch !== "undefined") {
         OnlineMatch.updateTurnUI();
@@ -3226,9 +3334,10 @@ const PlayApp = {
 
     document.getElementById("box-black").classList.toggle("active-turn", !this.gameOver && this.turn === BLACK);
     document.getElementById("box-white").classList.toggle("active-turn", !this.gameOver && this.turn === WHITE);
+    const turnOwner = this.turn === this.humanColor ? myName : cpuName;
     document.getElementById("play-turn-label").textContent = this.gameOver
       ? "終局"
-      : (this.turn === BLACK ? "黒番" : "白番");
+      : `${turnOwner}の手番`;
 
     const prevBtn = document.getElementById("btn-play-prev");
     const nextBtn = document.getElementById("btn-play-next");
@@ -4942,6 +5051,9 @@ const SoundManager = {
 /* -------------------- 設定画面コントローラ（#tab-settings） -------------------- */
 const SettingsApp = {
   STORAGE_KEY: "othello_app_settings_v1",
+  PLAYER_NAME_KEY: "othello_player_name_v1",
+  DEFAULT_PLAYER_NAME: "あなた",
+  MAX_PLAYER_NAME_LEN: 12,
   THEME_LABELS: {
     light: "ライト",
     dark: "ダーク",
@@ -4950,42 +5062,114 @@ const SettingsApp = {
   state: {
     theme: "light",
     soundEnabled: true,
-    soundVolume: 50
+    soundVolume: 50,
+    playerName: ""
   },
 
   init() {
     this.loadSettings();
     this.applyTheme(this.state.theme);
     this.applySound();
+    this.applyPlayerName();
     this.bindEvents();
+  },
+
+  sanitizePlayerName(raw) {
+    if (typeof raw !== "string") return "";
+    return raw.trim().slice(0, this.MAX_PLAYER_NAME_LEN);
+  },
+
+  getPlayerName() {
+    const cleaned = this.sanitizePlayerName(this.state.playerName);
+    return cleaned || this.DEFAULT_PLAYER_NAME;
   },
 
   loadSettings() {
     try {
       const raw = localStorage.getItem(this.STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return;
-
-      if (parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "green") {
-        this.state.theme = parsed.theme;
-      }
-      if (typeof parsed.soundEnabled === "boolean") {
-        this.state.soundEnabled = parsed.soundEnabled;
-      }
-      if (typeof parsed.soundVolume === "number" && Number.isFinite(parsed.soundVolume)) {
-        this.state.soundVolume = Math.max(0, Math.min(100, Math.round(parsed.soundVolume)));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "green") {
+            this.state.theme = parsed.theme;
+          }
+          if (typeof parsed.soundEnabled === "boolean") {
+            this.state.soundEnabled = parsed.soundEnabled;
+          }
+          if (typeof parsed.soundVolume === "number" && Number.isFinite(parsed.soundVolume)) {
+            this.state.soundVolume = Math.max(0, Math.min(100, Math.round(parsed.soundVolume)));
+          }
+        }
       }
     } catch (e) {
       // 保存不可環境・旧データ破損でも初期値で動作
+    }
+
+    try {
+      const savedName = localStorage.getItem(this.PLAYER_NAME_KEY);
+      if (typeof savedName === "string") {
+        this.state.playerName = this.sanitizePlayerName(savedName);
+      }
+    } catch (e) {
+      this.state.playerName = "";
     }
   },
 
   saveSettings() {
     try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
+        theme: this.state.theme,
+        soundEnabled: this.state.soundEnabled,
+        soundVolume: this.state.soundVolume
+      }));
     } catch (e) {
       // 保存不可環境でもメモリ上で動作継続
+    }
+  },
+
+  savePlayerName() {
+    try {
+      localStorage.setItem(this.PLAYER_NAME_KEY, this.state.playerName);
+    } catch (e) {
+      // 保存不可環境でもメモリ上で動作継続
+    }
+  },
+
+  applyPlayerName(sourceEl = null) {
+    const rawVal = this.state.playerName;
+    const displayName = this.getPlayerName();
+    const settingsInput = document.getElementById("settings-player-name");
+    const onlineInput = document.getElementById("online-player-name");
+    const badgeEl = document.getElementById("settings-player-name-badge");
+    const countEl = document.getElementById("settings-player-name-count");
+
+    if (settingsInput && sourceEl !== settingsInput) {
+      settingsInput.value = rawVal;
+    }
+    if (onlineInput && sourceEl !== onlineInput) {
+      onlineInput.value = rawVal;
+    }
+    if (badgeEl) {
+      badgeEl.textContent = displayName;
+    }
+    if (countEl) {
+      countEl.textContent = `${rawVal.length} / ${this.MAX_PLAYER_NAME_LEN}文字`;
+    }
+  },
+
+  handlePlayerNameInput(rawValue, sourceEl = null) {
+    this.state.playerName = this.sanitizePlayerName(rawValue);
+    this.savePlayerName();
+    this.applyPlayerName(sourceEl);
+
+    if (typeof PlayApp !== "undefined") {
+      PlayApp.render();
+    }
+    if (typeof OnlineMatch !== "undefined") {
+      if (OnlineMatch.isPlaying()) {
+        OnlineMatch.sendHello();
+      }
+      OnlineMatch.updateTurnUI();
     }
   },
 
@@ -5020,6 +5204,19 @@ const SettingsApp = {
   },
 
   bindEvents() {
+    // プレイヤー名入力（設定画面・友達と対戦ロビーを相互同期）
+    const settingsNameInput = document.getElementById("settings-player-name");
+    const onlineNameInput = document.getElementById("online-player-name");
+    [settingsNameInput, onlineNameInput].forEach(inputEl => {
+      if (!inputEl) return;
+      inputEl.addEventListener("input", () => {
+        this.handlePlayerNameInput(inputEl.value, inputEl);
+      });
+      inputEl.addEventListener("blur", () => {
+        this.applyPlayerName(null);
+      });
+    });
+
     // テーマ切替
     document.querySelectorAll(".theme-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -5076,7 +5273,7 @@ const SettingsApp = {
     if (msgEl) {
       msgEl.style.display = "block";
       msgEl.className = "status-box ok";
-      msgEl.textContent = "学習進捗・直近の学習履歴・対戦戦績を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
+      msgEl.textContent = "学習進捗・直近の学習履歴・対戦戦績を初期化しました（プレイヤー名・テーマ・音声設定・Bookデータは保持されています）。";
     }
   }
 };
