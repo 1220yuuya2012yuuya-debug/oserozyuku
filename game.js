@@ -1935,6 +1935,13 @@ const LessonApp = {
     this.buildPracticeNav();
   },
 
+  revealPracticeAnswer() {
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+
+    this.practiceRevealed = true;
+
     if (q.type === "choice") {
       const correctText = Array.isArray(q.choices) ? q.choices[q.answerIndex] : "";
       document.querySelectorAll("#practice-choices .choice-btn").forEach((b, idx) => {
