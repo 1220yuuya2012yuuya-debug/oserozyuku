@@ -2107,6 +2107,56 @@ select.ctrl-select {
   color: var(--info-soft-text);
 }
 
+/* 授業盤面の上部手番バッジ（1行スリム表示・3テーマ対応） */
+.board-turn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 6px;
+  min-height: 24px;
+}
+
+.board-turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 1.5px solid var(--border);
+}
+
+.board-turn-badge.is-black {
+  border-color: var(--accent-soft-border);
+}
+
+.board-turn-badge.is-white {
+  border-color: var(--accent-soft-border);
+}
+
+.board-turn-disc {
+  width: 12px;
+  height: 12px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.board-turn-disc.black {
+  background: var(--disc-black);
+  border: 1.5px solid #6b7280;
+}
+
+.board-turn-disc.white {
+  background: var(--disc-white);
+  border: 1.5px solid #6b7280;
+}
+
 .lesson-board-bar {
   display: flex;
   justify-content: space-between;
@@ -2690,6 +2740,22 @@ select.ctrl-select {
   .lesson-subbar-title {
     font-size: 0.84rem;
     min-width: 0;
+  }
+
+  .board-turn-bar {
+    margin-bottom: 4px;
+    justify-content: center;
+  }
+
+  .board-turn-badge {
+    padding: 2px 9px;
+    font-size: 0.74rem;
+    gap: 5px;
+  }
+
+  .board-turn-disc {
+    width: 11px;
+    height: 11px;
   }
 
   .lesson-board-bar {

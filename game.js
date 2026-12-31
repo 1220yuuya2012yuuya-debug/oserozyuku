@@ -2683,8 +2683,71 @@ const LessonApp = {
     this.renderUnitBoard(card);
   },
 
+  resolveSlideTurn(card) {
+    // 盤面を試し打ちした後は、現在の手番（BLACK / WHITE）を表示
+    if (this.unitLastMove !== null) {
+      return (this.unitTurn === BLACK || this.unitTurn === WHITE) ? this.unitTurn : null;
+    }
+    if (!card) return null;
+
+    // 1. スライドデータに明示されている手番（turn / player）
+    if (card.turn === BLACK || card.turn === WHITE) return card.turn;
+    if (card.player === BLACK || card.player === WHITE) return card.player;
+
+    // 2. moves から展開された局面の手番（Othello.resolveBoardState）
+    if (Array.isArray(card.moves) && card.moves.length > 0) {
+      const resolved = Othello.resolveBoardState(card);
+      if (resolved && (resolved.turn === BLACK || resolved.turn === WHITE)) {
+        return resolved.turn;
+      }
+    }
+
+    // 3. checks 配列に指定されている player
+    if (Array.isArray(card.checks)) {
+      for (const chk of card.checks) {
+        if (chk && (chk.player === BLACK || chk.player === WHITE)) {
+          return chk.player;
+        }
+      }
+    }
+
+    // 4. 判定できない場合は非表示にする
+    return null;
+  },
+
+  renderUnitTurnBadge(card) {
+    const unitBoardWrap = document.getElementById("unit-board-wrap");
+    if (!unitBoardWrap) return;
+
+    let barEl = document.getElementById("unit-board-turn-bar");
+    if (!barEl) {
+      barEl = document.createElement("div");
+      barEl.id = "unit-board-turn-bar";
+      barEl.className = "board-turn-bar";
+      barEl.setAttribute("aria-live", "polite");
+      unitBoardWrap.insertBefore(barEl, unitBoardWrap.firstChild);
+    }
+
+    const turn = this.resolveSlideTurn(card);
+    if (turn !== BLACK && turn !== WHITE) {
+      barEl.style.display = "none";
+      barEl.innerHTML = "";
+      return;
+    }
+
+    const isBlack = turn === BLACK;
+    barEl.style.display = "flex";
+    barEl.innerHTML =
+      `<span class="board-turn-badge ${isBlack ? "is-black" : "is-white"}">` +
+      `<span class="board-turn-disc ${isBlack ? "black" : "white"}" aria-hidden="true"></span>` +
+      `<span>${isBlack ? "黒番" : "白番"}</span>` +
+      `</span>`;
+  },
+
   renderUnitBoard(card) {
     if (!this.unitBoard) return;
+    this.renderUnitTurnBadge(card);
+
     const blackMoves = Othello.getValidMoves(this.unitBoard, BLACK);
     const whiteMoves = Othello.getValidMoves(this.unitBoard, WHITE);
     document.getElementById("unit-mob-text").textContent =
