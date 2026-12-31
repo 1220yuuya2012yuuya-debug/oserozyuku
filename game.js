@@ -530,26 +530,728 @@ const OthelloAI = {
 };
 
 /* ============================================================================
-5. UI CONTROLLER LAYER（描画・Bookパネル・3タブ制御）
+5. UI CONTROLLER LAYER（描画・ドロワー・用語集・学習の記録・タブ制御）
    ============================================================================ */
 
+/* -------------------- 初出1回限定 用語説明ポップアップ -------------------- */
+const GlossaryUI = {
+  firstOccurrenceMap: new Map(), // term -> contextKey
+  popoverEl: null,
+  titleEl: null,
+  bodyEl: null,
+  activeBtn: null,
+  activeTerm: null,
+
+  getDict() {
+    return (typeof GLOSSARY_DATA !== "undefined" && GLOSSARY_DATA && typeof GLOSSARY_DATA === "object")
+      ? GLOSSARY_DATA
+      : {};
+  },
+
+  init() {
+    this.buildFirstOccurrenceIndex();
+    this.createPopover();
+    this.bindGlobalEvents();
+  },
+
+  scanTextForFirstOccurrence(text, contextKey, dict) {
+    if (typeof text !== "string" || !text) return;
+    const regex = /\[\[([^\[\]]+)\]\]/g;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const term = match[1].trim();
+      if (term && Object.prototype.hasOwnProperty.call(dict, term) && !this.firstOccurrenceMap.has(term)) {
+        this.firstOccurrenceMap.set(term, contextKey);
+      }
+    }
+  },
+
+  buildFirstOccurrenceIndex() {
+    this.firstOccurrenceMap = new Map();
+    const dict = this.getDict();
+    if (!STEP2_CURRICULUM || !Array.isArray(STEP2_CURRICULUM.blocks)) return;
+
+    STEP2_CURRICULUM.blocks.forEach(block => {
+      if (block.status !== "ready") return;
+
+      if (Array.isArray(block.units)) {
+        block.units.forEach(unit => {
+          if (!Array.isArray(unit.cards)) return;
+          unit.cards.forEach((card, slideIdx) => {
+            const ctxKey = `slide:${block.id}:${unit.id}:${slideIdx}`;
+            this.scanTextForFirstOccurrence(card.body, ctxKey, dict);
+            if (Array.isArray(card.bullets)) {
+              card.bullets.forEach(b => this.scanTextForFirstOccurrence(b, ctxKey, dict));
+            }
+          });
+        });
+      }
+
+      if (block.practice && Array.isArray(block.practice.questions)) {
+        block.practice.questions.forEach((q, qIdx) => {
+          const ctxKey = `practice:${block.id}:${q.id || qIdx}`;
+          this.scanTextForFirstOccurrence(q.explanation, ctxKey, dict);
+        });
+      }
+    });
+  },
+
+  createPopover() {
+    if (this.popoverEl) return;
+    const pop = document.createElement("div");
+    pop.className = "glossary-popover";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-live", "polite");
+    pop.setAttribute("aria-hidden", "true");
+
+    const head = document.createElement("div");
+    head.className = "glossary-popover-head";
+
+    const title = document.createElement("span");
+    title.className = "glossary-popover-title";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "glossary-popover-close";
+    closeBtn.setAttribute("aria-label", "閉じる");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", () => this.close());
+
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+
+    const body = document.createElement("div");
+    body.className = "glossary-popover-body";
+
+    pop.appendChild(head);
+    pop.appendChild(body);
+    document.body.appendChild(pop);
+
+    this.popoverEl = pop;
+    this.titleEl = title;
+    this.bodyEl = body;
+  },
+
+  bindGlobalEvents() {
+    document.addEventListener("click", e => {
+      if (!this.popoverEl || !this.popoverEl.classList.contains("is-open")) return;
+      if (this.popoverEl.contains(e.target)) return;
+      if (e.target.closest && e.target.closest(".glossary-term")) return;
+      this.close();
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") this.close();
+    });
+
+    window.addEventListener("resize", () => {
+      if (this.popoverEl && this.popoverEl.classList.contains("is-open") && this.activeBtn) {
+        this.positionPopover(this.activeBtn);
+      }
+    });
+  },
+
+  buildRichTextFragment(text, contextKey, usedTermsSet = null) {
+    const frag = document.createDocumentFragment();
+    if (typeof text !== "string" || !text) return frag;
+
+    const dict = this.getDict();
+    const used = usedTermsSet || new Set();
+    const regex = /\[\[([^\[\]]+)\]\]/g;
+    let lastIdx = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        this.appendPlainText(frag, text.slice(lastIdx, match.index));
+      }
+
+      const term = match[1].trim();
+      const hasDef = Boolean(term && Object.prototype.hasOwnProperty.call(dict, term));
+      const isFirstInCurriculum = hasDef && contextKey && this.firstOccurrenceMap.get(term) === contextKey;
+      const isFirstInContext = !used.has(term);
+
+      if (isFirstInCurriculum && isFirstInContext) {
+        used.add(term);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "glossary-term";
+        btn.dataset.term = term;
+        btn.setAttribute("aria-expanded", "false");
+        btn.textContent = term;
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          this.toggle(term, btn);
+        });
+        frag.appendChild(btn);
+      } else {
+        this.appendPlainText(frag, term);
+      }
+
+      lastIdx = regex.lastIndex;
+    }
+
+    if (lastIdx < text.length) {
+      this.appendPlainText(frag, text.slice(lastIdx));
+    }
+
+    return frag;
+  },
+
+  appendPlainText(parent, str) {
+    const parts = str.split("\n");
+    parts.forEach((part, idx) => {
+      if (idx > 0) parent.appendChild(document.createElement("br"));
+      if (part) parent.appendChild(document.createTextNode(part));
+    });
+  },
+
+  toggle(term, anchorBtn) {
+    if (this.activeBtn === anchorBtn && this.activeTerm === term && this.popoverEl.classList.contains("is-open")) {
+      this.close();
+      return;
+    }
+    this.open(term, anchorBtn);
+  },
+
+  open(term, anchorBtn) {
+    const dict = this.getDict();
+    const desc = dict[term];
+    if (!desc || !this.popoverEl) return;
+
+    if (this.activeBtn && this.activeBtn !== anchorBtn) {
+      this.activeBtn.classList.remove("is-active");
+      this.activeBtn.setAttribute("aria-expanded", "false");
+    }
+
+    this.activeBtn = anchorBtn;
+    this.activeTerm = term;
+    anchorBtn.classList.add("is-active");
+    anchorBtn.setAttribute("aria-expanded", "true");
+
+    this.titleEl.textContent = term;
+    this.bodyEl.textContent = desc;
+    this.popoverEl.classList.add("is-open");
+    this.popoverEl.setAttribute("aria-hidden", "false");
+
+    this.positionPopover(anchorBtn);
+  },
+
+  positionPopover(anchorBtn) {
+    if (!this.popoverEl || !anchorBtn) return;
+
+    // スマホ幅（600px以下）はCSSで画面下部固定カード表示するためJS位置指定をリセット
+    if (window.innerWidth <= 600) {
+      this.popoverEl.style.left = "";
+      this.popoverEl.style.top = "";
+      return;
+    }
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const popRect = this.popoverEl.getBoundingClientRect();
+    const margin = 10;
+
+    let left = rect.left + (rect.width / 2) - (popRect.width / 2);
+    left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+
+    let top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - margin) {
+      top = rect.top - popRect.height - 8;
+    }
+    top = Math.max(margin, top);
+
+    this.popoverEl.style.left = `${Math.round(left)}px`;
+    this.popoverEl.style.top = `${Math.round(top)}px`;
+  },
+
+  close() {
+    if (this.activeBtn) {
+      this.activeBtn.classList.remove("is-active");
+      this.activeBtn.setAttribute("aria-expanded", "false");
+    }
+    this.activeBtn = null;
+    this.activeTerm = null;
+    if (this.popoverEl) {
+      this.popoverEl.classList.remove("is-open");
+      this.popoverEl.setAttribute("aria-hidden", "true");
+    }
+  }
+};
+
+/* -------------------- ドロワーメニューコントローラ -------------------- */
+const DrawerUI = {
+  isOpen: false,
+  drawerEl: null,
+  overlayEl: null,
+  menuBtn: null,
+  closeBtn: null,
+
+  init() {
+    this.drawerEl = document.getElementById("app-drawer");
+    this.overlayEl = document.getElementById("drawer-overlay");
+    this.menuBtn = document.getElementById("btn-menu");
+    this.closeBtn = document.getElementById("btn-drawer-close");
+
+    if (this.menuBtn) {
+      this.menuBtn.addEventListener("click", () => this.toggle());
+    }
+    if (this.closeBtn) {
+      this.closeBtn.addEventListener("click", () => this.close());
+    }
+    if (this.overlayEl) {
+      this.overlayEl.addEventListener("click", () => this.close());
+    }
+
+    document.querySelectorAll(".drawer-item").forEach(item => {
+      item.addEventListener("click", () => {
+        const target = item.dataset.drawerTab;
+        if (target) {
+          switchTab(target);
+        }
+        this.close();
+      });
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && this.isOpen) {
+        this.close();
+      }
+    });
+  },
+
+  open() {
+    if (!this.drawerEl || !this.overlayEl) return;
+    GlossaryUI.close();
+    this.isOpen = true;
+    this.drawerEl.classList.add("is-open");
+    this.drawerEl.setAttribute("aria-hidden", "false");
+    this.overlayEl.classList.add("is-open");
+    this.overlayEl.setAttribute("aria-hidden", "false");
+    document.body.classList.add("drawer-open");
+    if (this.menuBtn) {
+      this.menuBtn.setAttribute("aria-expanded", "true");
+    }
+    updateMenuButtonState();
+  },
+
+  close() {
+    if (!this.drawerEl || !this.overlayEl) return;
+    this.isOpen = false;
+    this.drawerEl.classList.remove("is-open");
+    this.drawerEl.setAttribute("aria-hidden", "true");
+    this.overlayEl.classList.remove("is-open");
+    this.overlayEl.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("drawer-open");
+    if (this.menuBtn) {
+      this.menuBtn.setAttribute("aria-expanded", "false");
+    }
+    updateMenuButtonState();
+  },
+
+  toggle() {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+};
+
+/* -------------------- オセロ用語集画面コントローラ（#tab-glossary） -------------------- */
+const GlossaryPageApp = {
+  searchQuery: "",
+
+  init() {
+    const inputEl = document.getElementById("glossary-search-input");
+    const clearBtn = document.getElementById("btn-glossary-clear");
+
+    if (inputEl) {
+      inputEl.addEventListener("input", () => {
+        this.searchQuery = inputEl.value;
+        this.render();
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        this.searchQuery = "";
+        if (inputEl) {
+          inputEl.value = "";
+          inputEl.focus();
+        }
+        this.render();
+      });
+    }
+
+    this.render();
+  },
+
+  render() {
+    const listEl = document.getElementById("glossary-list");
+    const emptyEl = document.getElementById("glossary-empty");
+    const countBadge = document.getElementById("glossary-count-badge");
+    const clearBtn = document.getElementById("btn-glossary-clear");
+    if (!listEl) return;
+
+    const dict = GlossaryUI.getDict();
+    const entries = Object.entries(dict);
+    const keyword = this.searchQuery.trim().toLowerCase();
+
+    if (clearBtn) {
+      clearBtn.style.display = this.searchQuery.length > 0 ? "inline-block" : "none";
+    }
+
+    const filtered = keyword
+      ? entries.filter(([term, desc]) => {
+          return term.toLowerCase().includes(keyword) || String(desc).toLowerCase().includes(keyword);
+        })
+      : entries;
+
+    if (countBadge) {
+      countBadge.textContent = keyword
+        ? `${filtered.length} / ${entries.length} 語`
+        : `全 ${entries.length} 語`;
+    }
+
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+      if (emptyEl) emptyEl.style.display = "block";
+      return;
+    }
+
+    if (emptyEl) emptyEl.style.display = "none";
+
+    filtered.forEach(([term, desc]) => {
+      const card = document.createElement("article");
+      card.className = "glossary-card";
+
+      const title = document.createElement("h3");
+      title.className = "glossary-card-title";
+      title.textContent = term;
+
+      const body = document.createElement("p");
+      body.className = "glossary-card-body";
+      body.textContent = String(desc);
+
+      card.appendChild(title);
+      card.appendChild(body);
+      listEl.appendChild(card);
+    });
+  }
+};
+
+/* -------------------- 学習の記録画面コントローラ（#tab-records） -------------------- */
+const RecordsApp = {
+  STORAGE_KEY: "othello_play_records_v1",
+  LEVEL_META: [
+    { level: 1, label: "CPU Lv1：多く取る初心者" },
+    { level: 2, label: "CPU Lv2：隅と開放度を意識" },
+    { level: 3, label: "CPU Lv3：簡易先読み" }
+  ],
+  playRecords: null,
+
+  createEmptyRecords() {
+    return {
+      version: 1,
+      levels: {
+        "1": { win: 0, loss: 0, draw: 0 },
+        "2": { win: 0, loss: 0, draw: 0 },
+        "3": { win: 0, loss: 0, draw: 0 }
+      }
+    };
+  },
+
+  init() {
+    this.loadPlayRecords();
+  },
+
+  normalizeCount(val) {
+    const n = Number(val);
+    return (Number.isFinite(n) && n >= 0) ? Math.floor(n) : 0;
+  },
+
+  loadPlayRecords() {
+    const base = this.createEmptyRecords();
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.levels && typeof parsed.levels === "object") {
+          ["1", "2", "3"].forEach(lv => {
+            const entry = parsed.levels[lv];
+            if (entry && typeof entry === "object") {
+              base.levels[lv] = {
+                win: this.normalizeCount(entry.win),
+                loss: this.normalizeCount(entry.loss),
+                draw: this.normalizeCount(entry.draw)
+              };
+            }
+          });
+        }
+      }
+    } catch (e) {
+      // 保存不可環境・旧データ破損でも初期値で動作
+    }
+    this.playRecords = base;
+  },
+
+  savePlayRecords() {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.playRecords));
+    } catch (e) {
+      // 保存不可環境でもメモリ上で継続動作
+    }
+  },
+
+  recordGameResult(level, result) {
+    if (!this.playRecords) this.loadPlayRecords();
+    const lvKey = String(level === 1 || level === 2 || level === 3 ? level : 2);
+    if (!this.playRecords.levels[lvKey]) {
+      this.playRecords.levels[lvKey] = { win: 0, loss: 0, draw: 0 };
+    }
+    if (result === "win" || result === "loss" || result === "draw") {
+      this.playRecords.levels[lvKey][result] += 1;
+      this.savePlayRecords();
+      if (currentActiveTab === "records") {
+        this.render();
+      }
+    }
+  },
+
+  resetPlayRecords() {
+    this.playRecords = this.createEmptyRecords();
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+    } catch (e) {
+      // 削除不可環境でもメモリ上の初期化は継続
+    }
+    this.render();
+  },
+
+  render() {
+    if (!this.playRecords) this.loadPlayRecords();
+    this.renderCurriculumProgress();
+    this.renderPlayRecords();
+  },
+
+  renderCurriculumProgress() {
+    const blocks = (STEP2_CURRICULUM && Array.isArray(STEP2_CURRICULUM.blocks))
+      ? STEP2_CURRICULUM.blocks
+      : [];
+
+    let totalUnits = 0;
+    let doneUnits = 0;
+    let totalQuestions = 0;
+    let doneQuestions = 0;
+    let readyBlocks = 0;
+    let doneBlocks = 0;
+
+    blocks.forEach(block => {
+      if (block.status !== "ready") return;
+      readyBlocks++;
+      const uList = Array.isArray(block.units) ? block.units : [];
+      const qList = (block.practice && Array.isArray(block.practice.questions))
+        ? block.practice.questions
+        : [];
+      const uDone = uList.filter(u => LessonApp.completedUnits.has(u.id)).length;
+      const qDone = qList.filter(q => LessonApp.completedQuestions.has(q.id)).length;
+
+      totalUnits += uList.length;
+      doneUnits += uDone;
+      totalQuestions += qList.length;
+      doneQuestions += qDone;
+
+      const bTotal = uList.length + qList.length;
+      if (bTotal > 0 && (uDone + qDone) === bTotal) {
+        doneBlocks++;
+      }
+    });
+
+    const totalItems = totalUnits + totalQuestions;
+    const doneItems = doneUnits + doneQuestions;
+    const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+
+    const pctEl = document.getElementById("records-curr-pct");
+    const barEl = document.getElementById("records-curr-bar");
+    const unitsEl = document.getElementById("records-units-val");
+    const questionsEl = document.getElementById("records-questions-val");
+    const blocksEl = document.getElementById("records-blocks-val");
+    const listEl = document.getElementById("records-block-list");
+
+    if (pctEl) pctEl.textContent = `達成率 ${pct}%`;
+    if (barEl) barEl.style.width = `${pct}%`;
+    if (unitsEl) unitsEl.textContent = `${doneUnits} / ${totalUnits}`;
+    if (questionsEl) questionsEl.textContent = `${doneQuestions} / ${totalQuestions}`;
+    if (blocksEl) blocksEl.textContent = `${doneBlocks} / ${readyBlocks}`;
+    if (!listEl) return;
+
+    listEl.innerHTML = "";
+
+    const stepGroups = [
+      { step: 1, badge: "Step 1", label: "初心者コース" },
+      { step: 2, badge: "Step 2", label: "初級者コース" }
+    ];
+
+    stepGroups.forEach(group => {
+      const groupBlocks = blocks.filter(b => (b.step || 1) === group.step);
+      if (groupBlocks.length === 0) return;
+
+      const heading = document.createElement("div");
+      heading.className = "records-step-heading";
+      heading.innerHTML = `<span class="step-badge step-${group.step}">${LessonApp.escapeHtml(group.badge)}</span><span>${LessonApp.escapeHtml(group.label)}</span>`;
+      listEl.appendChild(heading);
+
+      groupBlocks.forEach(block => {
+        const isReady = block.status === "ready";
+        const row = document.createElement("div");
+        row.className = "record-block-row" + (isReady ? "" : " is-coming-soon");
+
+        const mainRow = document.createElement("div");
+        mainRow.className = "record-block-main";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "record-block-title";
+        titleEl.innerHTML = `<span class="curr-block-num">ブロック${block.number}</span><span>${LessonApp.escapeHtml(block.title)}</span>`;
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "record-block-meta";
+
+        if (isReady) {
+          const uList = Array.isArray(block.units) ? block.units : [];
+          const qList = (block.practice && Array.isArray(block.practice.questions))
+            ? block.practice.questions
+            : [];
+          const uDone = uList.filter(u => LessonApp.completedUnits.has(u.id)).length;
+          const qDone = qList.filter(q => LessonApp.completedQuestions.has(q.id)).length;
+          const bTotal = uList.length + qList.length;
+          const bDone = uDone + qDone;
+          const bPct = bTotal > 0 ? Math.round((bDone / bTotal) * 100) : 0;
+
+          metaEl.textContent = bTotal > 0 && bDone === bTotal ? `✓ 完了（100%）` : `${bPct}%`;
+          mainRow.appendChild(titleEl);
+          mainRow.appendChild(metaEl);
+          row.appendChild(mainRow);
+
+          const subEl = document.createElement("div");
+          subEl.className = "record-block-sub";
+          subEl.textContent = `単元 ${uDone} / ${uList.length} ・ 演習 ${qDone} / ${qList.length}`;
+          row.appendChild(subEl);
+
+          const barBg = document.createElement("div");
+          barBg.className = "record-block-bar-bg";
+          const barFill = document.createElement("div");
+          barFill.className = "record-block-bar-fill";
+          barFill.style.width = `${bPct}%`;
+          barBg.appendChild(barFill);
+          row.appendChild(barBg);
+        } else {
+          metaEl.textContent = "準備中";
+          mainRow.appendChild(titleEl);
+          mainRow.appendChild(metaEl);
+          row.appendChild(mainRow);
+        }
+
+        listEl.appendChild(row);
+      });
+    });
+  },
+
+  renderPlayRecords() {
+    const levels = this.playRecords.levels;
+    let totalWin = 0;
+    let totalLoss = 0;
+    let totalDraw = 0;
+
+    this.LEVEL_META.forEach(item => {
+      const rec = levels[String(item.level)] || { win: 0, loss: 0, draw: 0 };
+      totalWin += rec.win;
+      totalLoss += rec.loss;
+      totalDraw += rec.draw;
+    });
+
+    const totalGames = totalWin + totalLoss + totalDraw;
+    const totalRate = totalGames > 0 ? `${Math.round((totalWin / totalGames) * 100)}%` : "—";
+
+    const totalEl = document.getElementById("records-play-total");
+    const winEl = document.getElementById("records-win-total");
+    const lossEl = document.getElementById("records-loss-total");
+    const drawEl = document.getElementById("records-draw-total");
+    const rateEl = document.getElementById("records-winrate-total");
+    const cpuListEl = document.getElementById("records-cpu-list");
+
+    if (totalEl) totalEl.textContent = `通算 ${totalGames} 戦`;
+    if (winEl) winEl.textContent = String(totalWin);
+    if (lossEl) lossEl.textContent = String(totalLoss);
+    if (drawEl) drawEl.textContent = String(totalDraw);
+    if (rateEl) rateEl.textContent = totalRate;
+    if (!cpuListEl) return;
+
+    cpuListEl.innerHTML = "";
+
+    this.LEVEL_META.forEach(item => {
+      const rec = levels[String(item.level)] || { win: 0, loss: 0, draw: 0 };
+      const games = rec.win + rec.loss + rec.draw;
+      const rate = games > 0 ? `${Math.round((rec.win / games) * 100)}%` : "—";
+
+      const row = document.createElement("div");
+      row.className = "record-cpu-row";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "record-cpu-name";
+      nameEl.textContent = item.label;
+
+      const statsEl = document.createElement("div");
+      statsEl.className = "record-cpu-stats";
+      statsEl.innerHTML = `
+        <span class="record-cpu-chip is-win">${rec.win}勝</span>
+        <span class="record-cpu-chip is-loss">${rec.loss}敗</span>
+        <span class="record-cpu-chip is-draw">${rec.draw}分</span>
+        <span class="record-cpu-chip is-rate">勝率 ${rate}</span>
+      `;
+
+      row.appendChild(nameEl);
+      row.appendChild(statsEl);
+      cpuListEl.appendChild(row);
+    });
+  }
+};
+
+const MAIN_TABS = new Set(["lesson", "practice", "play"]);
+const DRAWER_TABS = new Set(["glossary", "records", "settings"]);
 let lastMainTab = "lesson";
+let currentActiveTab = "lesson";
+
+function updateMenuButtonState() {
+  const menuBtn = document.getElementById("btn-menu");
+  if (!menuBtn) return;
+  const isSubActive = DRAWER_TABS.has(currentActiveTab);
+  menuBtn.classList.toggle("active", DrawerUI.isOpen || isSubActive);
+}
 
 function switchTab(target) {
-  if (target !== "settings") {
+  GlossaryUI.close();
+  currentActiveTab = target;
+
+  if (MAIN_TABS.has(target)) {
     lastMainTab = target;
   }
+
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.tab === target);
   });
+
   document.querySelectorAll(".tab-panel").forEach(p => {
     p.classList.toggle("active", p.id === `tab-${target}`);
   });
-  const settingsBtn = document.getElementById("btn-settings");
-  if (settingsBtn) {
-    const isSettings = target === "settings";
-    settingsBtn.classList.toggle("active", isSettings);
-    settingsBtn.setAttribute("aria-pressed", isSettings ? "true" : "false");
+
+  document.querySelectorAll(".drawer-item").forEach(item => {
+    item.classList.toggle("active", item.dataset.drawerTab === target);
+  });
+
+  updateMenuButtonState();
+
+  if (target === "glossary") {
+    GlossaryPageApp.render();
+  } else if (target === "records") {
+    RecordsApp.render();
   }
 }
 
@@ -680,6 +1382,7 @@ const PlayApp = {
   lastMove: null,
   hintCoord: null,
   gameOver: false,
+  resultRecorded: false,
   cpuTimer: null,
 
   init() {
@@ -759,6 +1462,7 @@ const PlayApp = {
     this.lastMove = null;
     this.hintCoord = null;
     this.gameOver = false;
+    this.resultRecorded = false;
 
     document.getElementById("label-black").textContent = this.humanColor === BLACK ? "黒（あなた）" : "黒（CPU）";
     document.getElementById("label-white").textContent = this.humanColor === WHITE ? "白（あなた）" : "白（CPU）";
@@ -830,9 +1534,26 @@ const PlayApp = {
       const cpuCount = this.humanColor === BLACK ? white : black;
       let msg = `終局！ 黒 ${black} − 白 ${white}：`;
       let type = "";
-      if (myCount > cpuCount) { msg += "あなたの勝ちです！"; type = "ok"; }
-      else if (myCount < cpuCount) { msg += "CPUの勝ちです。待ったやリセットで再挑戦できます。"; type = "ng"; }
-      else { msg += "引き分けです！"; type = "warn"; }
+      let outcome = "draw";
+      if (myCount > cpuCount) {
+        msg += "あなたの勝ちです！";
+        type = "ok";
+        outcome = "win";
+      } else if (myCount < cpuCount) {
+        msg += "CPUの勝ちです。待ったやリセットで再挑戦できます。";
+        type = "ng";
+        outcome = "loss";
+      } else {
+        msg += "引き分けです！";
+        type = "warn";
+        outcome = "draw";
+      }
+
+      if (!this.resultRecorded) {
+        this.resultRecorded = true;
+        RecordsApp.recordGameResult(this.cpuLevel, outcome);
+      }
+
       this.setStatus(msg, type);
       this.render();
     }
@@ -1129,6 +1850,7 @@ const LessonApp = {
   },
 
   setView(viewName) {
+    GlossaryUI.close();
     this.view = viewName;
     const overviewEl = document.getElementById("lesson-view-overview");
     const unitEl = document.getElementById("lesson-view-unit");
@@ -1137,6 +1859,7 @@ const LessonApp = {
   },
 
   setPracticeMode(mode) {
+    GlossaryUI.close();
     const step2El = document.getElementById("practice-mode-step2");
     const drillEl = document.getElementById("practice-mode-drill");
     const btnStep2 = document.getElementById("btn-mode-step2");
@@ -1407,10 +2130,12 @@ const LessonApp = {
   },
 
   loadUnitSlide(slideIdx) {
+    GlossaryUI.close();
     const unit = this.getCurrentUnit();
     if (!unit) return;
     this.activeSlideIdx = Math.max(0, Math.min(slideIdx, unit.cards.length - 1));
     const card = unit.cards[this.activeSlideIdx];
+    const slideContextKey = `slide:${this.activeBlockId}:${unit.id}:${this.activeSlideIdx}`;
 
     // ヘッダー情報
     document.getElementById("unit-code-badge").textContent = unit.code;
@@ -1431,7 +2156,7 @@ const LessonApp = {
       if (unitTwoCol) unitTwoCol.classList.remove("single-col");
       boardWrap.style.display = "block";
       placeholder.style.display = "none";
-      this.setUnitBoardFeedback("盤面の合法手をタップして動きと開放度を確認できます。");
+      this.setUnitBoardFeedback("盤面の合法手をタップして動きを確認できます。");
       this.renderUnitBoard(card);
     } else if (card.noBoard) {
       this.unitBoard = null;
@@ -1486,13 +2211,13 @@ const LessonApp = {
       dotsEl.appendChild(dot);
     });
 
-    // カード本文（collapsible対応）
+    // カード本文（collapsible対応・初出1回限定用語ポップアップ対応）
     const headingEl = document.getElementById("unit-card-heading");
     const bodyEl = document.getElementById("unit-card-body");
     headingEl.textContent = card.heading;
     bodyEl.innerHTML = "";
 
-    const contentFragment = this.buildSlideContentElement(card);
+    const contentFragment = this.buildSlideContentElement(card, slideContextKey);
     if (card.collapsible) {
       const details = document.createElement("details");
       details.className = "slide-details";
@@ -1537,11 +2262,13 @@ const LessonApp = {
     footerEl.innerHTML = "";
   },
 
-  buildSlideContentElement(card) {
+  buildSlideContentElement(card, contextKey) {
     const wrap = document.createElement("div");
+    const usedTerms = new Set();
+
     if (card.body) {
       const p = document.createElement("p");
-      p.textContent = card.body;
+      p.appendChild(GlossaryUI.buildRichTextFragment(card.body, contextKey, usedTerms));
       wrap.appendChild(p);
     }
     if (Array.isArray(card.bullets) && card.bullets.length > 0) {
@@ -1549,7 +2276,7 @@ const LessonApp = {
       listEl.className = "slide-list";
       card.bullets.forEach(item => {
         const li = document.createElement("li");
-        li.textContent = item;
+        li.appendChild(GlossaryUI.buildRichTextFragment(item, contextKey, usedTerms));
         listEl.appendChild(li);
       });
       wrap.appendChild(listEl);
@@ -1644,7 +2371,7 @@ const LessonApp = {
     const blackMoves = Othello.getValidMoves(this.unitBoard, BLACK);
     const whiteMoves = Othello.getValidMoves(this.unitBoard, WHITE);
     document.getElementById("unit-mob-text").textContent =
-      `着手可能数 黒: ${blackMoves.length} ／ 白: ${whiteMoves.length}`;
+      `置ける場所 黒: ${blackMoves.length} ／ 白: ${whiteMoves.length}`;
 
     const activeMoves = this.unitTurn === BLACK ? blackMoves : (this.unitTurn === WHITE ? whiteMoves : []);
     const showMarks = this.unitLastMove === null && card && card.highlights;
@@ -1684,6 +2411,12 @@ const LessonApp = {
     return block ? block.practice : null;
   },
 
+  getCurrentPracticeContextKey() {
+    const practice = this.getCurrentPractice();
+    const q = practice && practice.questions ? practice.questions[this.activePracticeIdx] : null;
+    return `practice:${this.activeBlockId}:${(q && q.id) ? q.id : this.activePracticeIdx}`;
+  },
+
   getAnswerCoords(question) {
     const list = Array.isArray(question.answers)
       ? question.answers
@@ -1716,6 +2449,7 @@ const LessonApp = {
   },
 
   loadPracticeQuestion(qIdx) {
+    GlossaryUI.close();
     const practice = this.getCurrentPractice();
     const block = this.getBlock(this.activeBlockId);
     if (!practice || !practice.questions[qIdx]) return;
@@ -1881,8 +2615,10 @@ const LessonApp = {
   },
 
   setPracticeResult(text, type = "") {
+    GlossaryUI.close();
     const el = document.getElementById("practice-result");
-    el.textContent = text;
+    el.innerHTML = "";
+    el.appendChild(GlossaryUI.buildRichTextFragment(text, this.getCurrentPracticeContextKey()));
     el.className = "status-box" + (type ? " " + type : "");
   },
 
@@ -2466,17 +3202,18 @@ const SettingsApp = {
   },
 
   resetLearningProgress() {
-    const ok = window.confirm("これまでの学習進捗をすべて初期化しますか？この操作は元に戻せません。");
+    const ok = window.confirm("これまでの学習進捗とCPU対戦の戦績をすべて初期化しますか？この操作は元に戻せません。");
     if (!ok) return;
 
     LessonApp.resetProgress();
     DrillApp.resetProgress();
+    RecordsApp.resetPlayRecords();
 
     const msgEl = document.getElementById("settings-reset-msg");
     if (msgEl) {
       msgEl.style.display = "block";
       msgEl.className = "status-box ok";
-      msgEl.textContent = "学習進捗を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
+      msgEl.textContent = "学習進捗と対戦戦績を初期化しました（テーマ・音声設定・Bookデータは保持されています）。";
     }
   }
 };
@@ -2485,6 +3222,7 @@ const SettingsApp = {
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.tab;
+    DrawerUI.close();
     switchTab(target);
     if (target === "lesson" && LessonApp.view === "overview") {
       LessonApp.renderOverview();
@@ -2492,22 +3230,10 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
-const settingsBtn = document.getElementById("btn-settings");
-if (settingsBtn) {
-  settingsBtn.addEventListener("click", () => {
-    const settingsPanel = document.getElementById("tab-settings");
-    const isOpen = settingsPanel && settingsPanel.classList.contains("active");
-    if (isOpen) {
-      switchTab(lastMainTab);
-      if (lastMainTab === "lesson" && LessonApp.view === "overview") {
-        LessonApp.renderOverview();
-      }
-    } else {
-      switchTab("settings");
-    }
-  });
-}
-
+GlossaryUI.init();
+GlossaryPageApp.init();
+RecordsApp.init();
+DrawerUI.init();
 SettingsApp.init();
 PlayApp.init();
 LessonApp.init();

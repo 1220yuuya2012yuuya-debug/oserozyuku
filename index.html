@@ -10,10 +10,11 @@
 
 <header>
   <div class="header-left">
-    <button type="button" class="settings-icon-btn" id="btn-settings" aria-label="設定" title="設定" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    <button type="button" class="menu-icon-btn" id="btn-menu" aria-label="メニューを開く" title="メニュー" aria-expanded="false" aria-controls="app-drawer">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
       </svg>
     </button>
     <div class="brand">
@@ -30,6 +31,39 @@
     </nav>
   </div>
 </header>
+
+<!-- ドロワーメニュー＆背景オーバーレイ -->
+<div class="drawer-overlay" id="drawer-overlay" aria-hidden="true"></div>
+<aside class="drawer" id="app-drawer" role="dialog" aria-modal="true" aria-label="メニュー" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="drawer-title">メニュー</div>
+    <button type="button" class="drawer-close-btn" id="btn-drawer-close" aria-label="メニューを閉じる">×</button>
+  </div>
+  <nav class="drawer-nav" aria-label="サブメニュー">
+    <button type="button" class="drawer-item" data-drawer-tab="glossary">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+      </svg>
+      <span>オセロ用語集</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="records">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="20" x2="18" y2="10"></line>
+        <line x1="12" y1="20" x2="12" y2="4"></line>
+        <line x1="6" y1="20" x2="6" y2="14"></line>
+      </svg>
+      <span>学習の記録</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="settings">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>設定</span>
+    </button>
+  </nav>
+</aside>
 
 <main>
 
@@ -206,6 +240,7 @@
           </div>
         </div>
       </div>
+    </div>
 
     <!-- モードB：Step 1 次の一手ドリル（既存機能そのまま保持） -->
     <div id="practice-mode-drill" style="display:none;">
@@ -367,7 +402,93 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 4: 設定（#tab-settings） ==================== -->
+  <!-- ==================== MENU 1: オセロ用語集（#tab-glossary） ==================== -->
+  <section id="tab-glossary" class="tab-panel" aria-label="オセロ用語集">
+    <div class="settings-header">
+      <h2 class="settings-title">オセロ用語集</h2>
+      <p class="settings-lead">カリキュラムに登場する基本用語と意味を一覧で確認できます。</p>
+    </div>
+
+    <div class="panel glossary-search-panel">
+      <div class="glossary-search-row">
+        <input type="search" id="glossary-search-input" class="search-input" placeholder="キーワードで絞り込み（例：中割り、隅、開放度）" autocomplete="off" aria-label="用語を検索">
+        <button type="button" class="btn btn-sm" id="btn-glossary-clear" style="display:none;">クリア</button>
+        <span class="version-badge" id="glossary-count-badge">全 0 語</span>
+      </div>
+    </div>
+
+    <div class="glossary-grid" id="glossary-list"></div>
+    <div class="status-box" id="glossary-empty" style="display:none;">該当する用語が見つかりませんでした。</div>
+  </section>
+
+  <!-- ==================== MENU 2: 学習の記録（#tab-records） ==================== -->
+  <section id="tab-records" class="tab-panel" aria-label="学習の記録">
+    <div class="settings-header">
+      <h2 class="settings-title">学習の記録</h2>
+      <p class="settings-lead">カリキュラムの進捗状況と、CPU対戦の戦績をまとめて確認できます。</p>
+    </div>
+
+    <!-- 1. カリキュラム進捗 -->
+    <div class="panel records-section">
+      <div class="panel-title">
+        <span>カリキュラム進捗</span>
+        <span class="version-badge" id="records-curr-pct">達成率 0%</span>
+      </div>
+
+      <div class="records-summary-grid">
+        <div class="record-stat-card">
+          <div class="record-stat-label">完了済み単元数</div>
+          <div class="record-stat-val" id="records-units-val">0 / 0</div>
+        </div>
+        <div class="record-stat-card">
+          <div class="record-stat-label">完了済み演習数</div>
+          <div class="record-stat-val" id="records-questions-val">0 / 0</div>
+        </div>
+        <div class="record-stat-card">
+          <div class="record-stat-label">完了済みブロック</div>
+          <div class="record-stat-val" id="records-blocks-val">0 / 0</div>
+        </div>
+      </div>
+
+      <div class="curr-progress-bar-bg" style="margin-bottom:14px;">
+        <div class="curr-progress-bar-fill" id="records-curr-bar"></div>
+      </div>
+
+      <div class="records-block-list" id="records-block-list"></div>
+    </div>
+
+    <!-- 2. CPU対戦の戦績 -->
+    <div class="panel records-section">
+      <div class="panel-title">
+        <span>CPU対戦の戦績</span>
+        <span class="version-badge" id="records-play-total">通算 0 戦</span>
+      </div>
+
+      <div class="records-summary-grid records-summary-grid-4">
+        <div class="record-stat-card">
+          <div class="record-stat-label">勝ち</div>
+          <div class="record-stat-val is-win" id="records-win-total">0</div>
+        </div>
+        <div class="record-stat-card">
+          <div class="record-stat-label">負け</div>
+          <div class="record-stat-val is-loss" id="records-loss-total">0</div>
+        </div>
+        <div class="record-stat-card">
+          <div class="record-stat-label">引き分け</div>
+          <div class="record-stat-val is-draw" id="records-draw-total">0</div>
+        </div>
+        <div class="record-stat-card">
+          <div class="record-stat-label">勝率</div>
+          <div class="record-stat-val" id="records-winrate-total">—</div>
+        </div>
+      </div>
+
+      <div class="records-cpu-list" id="records-cpu-list"></div>
+      <p class="sub-note" style="margin-top:10px;">※「3. 対戦」で終局した対局がCPUレベル別に自動記録されます。初期化は「設定」画面の学習進捗リセットから行えます。</p>
+    </div>
+  </section>
+
+  <!-- ==================== MENU 3: 設定（#tab-settings） ==================== -->
   <section id="tab-settings" class="tab-panel" aria-label="アプリ設定">
     <div class="settings-header">
       <h2 class="settings-title">設定</h2>
@@ -533,7 +654,7 @@
       <div class="panel-title">
         <span>データ管理</span>
       </div>
-      <p class="settings-desc">授業のクリア記録と演習問題のクリア記録をすべて初期化します（テーマ設定・音声設定・読み込み済みのBookデータは保持されます）。</p>
+      <p class="settings-desc">授業のクリア記録・演習問題のクリア記録・CPU対戦の戦績をすべて初期化します（テーマ設定・音声設定・読み込み済みのBookデータは保持されます）。</p>
       <div class="control-row" style="margin-bottom:0;">
         <button type="button" class="btn btn-danger" id="btn-reset-progress">学習進捗をリセット</button>
       </div>
