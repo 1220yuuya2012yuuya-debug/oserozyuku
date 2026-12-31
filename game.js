@@ -1415,8 +1415,6 @@ const LessonApp = {
     // ヘッダー情報
     document.getElementById("unit-code-badge").textContent = unit.code;
     document.getElementById("unit-title").textContent = unit.title;
-    const srcLink = document.getElementById("unit-source-link");
-    srcLink.href = unit.sourceUrl;
 
     // 連動盤面 または テキストのみ（noBoard） または プレースホルダ
     const resolved = Othello.resolveBoardState(card);
@@ -1471,8 +1469,6 @@ const LessonApp = {
       } else {
         focusEl.style.display = "none";
       }
-
-      document.getElementById("unit-placeholder-link").href = unit.sourceUrl;
     }
 
     // スライド枚数・ドット
@@ -1734,24 +1730,10 @@ const LessonApp = {
     this.practiceBadSet = null;
 
     document.getElementById("practice-title").textContent = practice.title;
-    document.getElementById("practice-source-link").href = practice.sourceUrl;
-    document.getElementById("practice-placeholder-link").href = practice.sourceUrl;
 
     const ctaTextEl = document.getElementById("practice-cpu-cta-text");
     if (ctaTextEl && block && block.cpuPractice) {
       ctaTextEl.textContent = block.cpuPractice.bannerText;
-    }
-
-    const footerNoteEl = document.getElementById("practice-footer-note");
-    if (footerNoteEl) {
-      if (practice.footerNote) {
-        footerNoteEl.style.display = "block";
-        footerNoteEl.innerHTML = practice.footerUrl
-          ? `<a href="${this.escapeHtml(practice.footerUrl)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(practice.footerNote)} ↗</a>`
-          : this.escapeHtml(practice.footerNote);
-      } else {
-        footerNoteEl.style.display = "none";
-      }
     }
 
     // 問題ヘッダー
@@ -1862,7 +1844,7 @@ const LessonApp = {
         coordInput.style.display = "inline-block";
         checkBtn.style.display = "inline-block";
         document.getElementById("practice-q-prompt").textContent =
-          `元記事の「${q.title}」を確認し、${turnText}の最善手の座標を入力してください。`;
+          `「${q.title}」について、${turnText}の最善手の座標を入力してください。`;
         this.setPracticeResult("最善手の座標（例：g6）を入力するか、「正解・解説を見る」を押してください。");
       }
     }
