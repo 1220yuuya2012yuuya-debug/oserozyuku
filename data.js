@@ -1197,7 +1197,7 @@ const STEP2_CURRICULUM = {
                 "........"
               ],
               moves: null,
-              highlights: { good: ["a1"] },
+              highlights: { good: ["a1"], threat: ["b2", "g2", "b7", "g7"] },
               highlightCoords: ["黒a1（白b2のX打ちを咎める）"],
               focusText: "注目: 白がb2にX打ちした直後。黒a1で簡単に隅を取れる",
               checks: [
@@ -1248,7 +1248,7 @@ const STEP2_CURRICULUM = {
                 "........"
               ],
               moves: null,
-              highlights: { good: ["a1"] },
+              highlights: { good: ["a1"], threat: ["b1"] },
               highlightCoords: ["黒a1（白b1のC打ちを咎める）"],
               focusText: "注目: 白b1の単独C打ちに対して黒a1で上辺が確定石になる",
               checks: [
@@ -1591,7 +1591,7 @@ const STEP2_CURRICULUM = {
             ],
             boardLabels: ["盤面A（上辺が黒）", "盤面B（上辺が白）"],
             moves: null,
-            highlights: null,
+            highlights: { threat: ["h4"] },
             highlightCoords: ["h4"],
             explanation: "同じh4に打つとき、上辺を自分が押さえている盤面Aでは2方向返し（4石）になってしまいますが、相手が押さえている盤面Bでは1方向返し（2石）で済むため「盤面B」が正解です。",
             checks: [

@@ -574,6 +574,7 @@ function renderBoardElement(containerId, board, options = {}) {
     goodSet = null,
     badSet = null,
     threatCoord = null,
+    threatSet = null,
     onCellClick = null
   } = options;
 
@@ -609,7 +610,9 @@ function renderBoardElement(containerId, board, options = {}) {
       if (hintCoord && hintCoord[0] === r && hintCoord[1] === c) cell.classList.add("hint-cell");
       if (goodSet && goodSet.has(key)) cell.classList.add("good-mark");
       if (badSet && badSet.has(key)) cell.classList.add("bad-mark");
-      if (threatCoord && threatCoord[0] === r && threatCoord[1] === c) cell.classList.add("threat-mark");
+      if ((threatCoord && threatCoord[0] === r && threatCoord[1] === c) || (threatSet && threatSet.has(key))) {
+        cell.classList.add("threat-mark");
+      }
 
       if (board[r][c] !== EMPTY) {
         const disc = document.createElement("div");
@@ -1580,18 +1583,19 @@ const LessonApp = {
     const showMarks = this.unitLastMove === null && card && card.highlights;
     const goodSet = showMarks ? Othello.toCoordKeySet(card.highlights.good) : null;
     const badSet = showMarks ? Othello.toCoordKeySet(card.highlights.bad) : null;
-    const threatCoord = (showMarks && card.highlights.threat)
-      ? Othello.parseCoord(Array.isArray(card.highlights.threat) ? card.highlights.threat[0] : card.highlights.threat)
+    const threatList = (showMarks && card.highlights.threat)
+      ? (Array.isArray(card.highlights.threat) ? card.highlights.threat : [card.highlights.threat])
       : null;
+    const threatSet = threatList ? Othello.toCoordKeySet(threatList) : null;
 
     renderBoardElement("unit-board", this.unitBoard, {
       moves: activeMoves,
       showLiberty: true,
-      showDanger: true,
+      showDanger: Boolean(card && card.showDanger),
       lastMove: this.unitLastMove,
       goodSet,
       badSet,
-      threatCoord,
+      threatSet,
       onCellClick: m => this.handleUnitBoardMove(m)
     });
     Othello.renderValidationBadge("unit-board", card);
@@ -1992,14 +1996,19 @@ const LessonApp = {
     const practice = this.getCurrentPractice();
     const q = practice ? practice.questions[this.activePracticeIdx] : null;
     const isChoice = q && q.type === "choice";
+    const showDanger = Boolean(q && q.showDanger);
+    const threatSet = (q && q.highlights && q.highlights.threat)
+      ? Othello.toCoordKeySet(q.highlights.threat)
+      : null;
     const moves = (this.practiceAnswered || isChoice) ? [] : Othello.getValidMoves(this.practiceBoard, this.practiceTurn);
     renderBoardElement("practice-board", this.practiceBoard, {
       moves,
       showLiberty: false,
-      showDanger: true,
+      showDanger,
       lastMove: this.practiceLastMove,
       goodSet: this.practiceGoodSet,
       badSet: this.practiceBadSet,
+      threatSet,
       onCellClick: isChoice ? null : (m => this.handlePracticeBoardAnswer(m))
     });
     Othello.renderValidationBadge("practice-board", q);
@@ -2021,7 +2030,8 @@ const LessonApp = {
       renderBoardElement("practice-board-b", boardB, {
         moves: [],
         showLiberty: false,
-        showDanger: true
+        showDanger,
+        threatSet
       });
     } else {
       if (wrapB) wrapB.style.display = "none";
@@ -2141,13 +2151,18 @@ const DrillApp = {
     const d = DRILLS_DATA[this.currentIdx];
     const moves = this.answered ? [] : Othello.getValidMoves(this.board, d.turn);
 
+    const threatSet = (!this.answered && d && d.highlights && d.highlights.threat)
+      ? Othello.toCoordKeySet(d.highlights.threat)
+      : null;
+
     renderBoardElement("drill-board", this.board, {
       moves,
       showLiberty: false,
-      showDanger: true,
+      showDanger: Boolean(d && d.showDanger),
       lastMove: this.lastMove,
       goodSet: this.goodSet,
       badSet: this.badSet,
+      threatSet,
       onCellClick: m => this.handleAnswer(m)
     });
   }

@@ -1800,15 +1800,174 @@ select.ctrl-select {
   text-decoration: underline;
 }
 
-/* スマホ縦画面向け調整 */
+/* スマホ縦画面向け調整（盤面と解説・問題文を1画面に収める） */
+@media (max-width: 768px) {
+  .two-col {
+    gap: 12px;
+  }
+
+  /* 授業・問題タブの盤面：幅と高さの両方で上限を絞り、解説文と同時に見やすくする */
+  #tab-lesson .board-wrap,
+  #tab-practice .board-wrap {
+    width: 100%;
+    max-width: min(72vw, 34vh, 260px);
+    max-width: min(72vw, 34dvh, 260px);
+    margin: 0 auto;
+    padding: 5px 8px 8px 5px;
+  }
+
+  /* 2盤面比較の問題はさらにコンパクトにして2盤面＋問題文を見比べやすくする */
+  #practice-board-wrap .board-wrap {
+    max-width: min(68vw, 30vh, 240px);
+    max-width: min(68vw, 30dvh, 240px);
+  }
+
+  #practice-board-b-wrap {
+    margin-top: 8px !important;
+  }
+
+  /* 対戦タブの盤面：タップしやすさを優先しつつ画面からはみ出さない上限 */
+  #tab-play .board-wrap {
+    width: 100%;
+    max-width: min(92vw, 48vh, 360px);
+    max-width: min(92vw, 48dvh, 360px);
+    margin: 0 auto;
+    padding: 6px 9px 9px 6px;
+  }
+
+  /* 縮小時の座標ラベル・バッジ文字サイズ調整 */
+  #tab-lesson .board-grid-outer,
+  #tab-practice .board-grid-outer {
+    grid-template-columns: 14px minmax(0, 1fr);
+    grid-template-rows: 14px auto;
+    gap: 2px;
+  }
+
+  #tab-lesson .col-labels,
+  #tab-lesson .row-labels,
+  #tab-practice .col-labels,
+  #tab-practice .row-labels {
+    font-size: 0.62rem;
+  }
+
+  #tab-lesson .liberty-badge,
+  #tab-practice .liberty-badge {
+    width: clamp(14px, 56%, 20px);
+    font-size: clamp(0.52rem, 2.5vw, 0.66rem);
+  }
+
+  #tab-lesson .danger-tag,
+  #tab-practice .danger-tag {
+    top: 1px;
+    left: 2px;
+    font-size: 0.44rem;
+  }
+
+  #tab-play .book-badge {
+    min-width: clamp(20px, 60%, 34px);
+    padding: 2px 3px;
+    font-size: clamp(0.58rem, 2.6vw, 0.82rem);
+  }
+
+  #tab-play .liberty-badge {
+    width: clamp(16px, 50%, 24px);
+    font-size: clamp(0.56rem, 2.4vw, 0.72rem);
+  }
+
+  #tab-play .lib-corner {
+    bottom: 1px;
+    right: 1px;
+    min-width: 12px;
+    height: 12px;
+    font-size: 0.46rem;
+  }
+
+  .lesson-subbar {
+    padding: 7px 10px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .lesson-subbar-title {
+    font-size: 0.84rem;
+    min-width: 0;
+  }
+
+  .lesson-board-bar {
+    margin-top: 6px;
+    gap: 6px;
+  }
+
+  .lesson-mob-label {
+    font-size: 0.76rem;
+  }
+
+  #unit-board-feedback {
+    margin-top: 6px !important;
+    padding: 6px 9px;
+    font-size: 0.78rem;
+    min-height: 32px;
+  }
+
+  .item-nav {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+
+  .pill-btn {
+    padding: 4px 9px;
+    font-size: 0.76rem;
+  }
+
+  .practice-mode-bar {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .slide-meta-row {
+    margin-bottom: 8px;
+  }
+
+  .slide-card {
+    min-height: auto;
+  }
+
+  .slide-heading {
+    font-size: 0.94rem;
+    margin-bottom: 6px;
+  }
+
+  .slide-body {
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .compare-board-label {
+    text-align: center;
+    font-size: 0.75rem;
+    margin-bottom: 4px;
+  }
+}
+
 @media (max-width: 600px) {
   header {
-    padding: 10px 14px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .brand {
+    font-size: 0.96rem;
+    gap: 7px;
+  }
+
+  .settings-icon-btn {
+    width: 34px;
+    height: 34px;
   }
 
   main {
-    padding: 0 12px 28px;
-    margin-top: 12px;
+    padding: 0 10px 24px;
+    margin-top: 8px;
   }
 
   .header-right {
@@ -1818,29 +1977,63 @@ select.ctrl-select {
   .tabs {
     width: 100%;
     flex-wrap: wrap;
+    gap: 6px;
   }
 
   .tab-btn {
     flex: 1 1 auto;
-    padding: 8px 10px;
-    font-size: 0.82rem;
+    padding: 6px 8px;
+    font-size: 0.8rem;
     text-align: center;
   }
 
   .panel {
-    padding: 14px;
+    padding: 11px;
+  }
+
+  .card {
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+
+  .status-box {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    min-height: 36px;
   }
 
   .curr-block-card {
-    padding: 14px;
+    padding: 12px;
+  }
+
+  .slide-nav-row {
+    margin-top: 8px;
+    gap: 6px;
   }
 
   .slide-nav-row .btn {
     flex: 1 1 auto;
     text-align: center;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+  }
+
+  .choice-btn {
+    padding: 8px 10px;
+    font-size: 0.84rem;
+  }
+
+  .cta-box {
+    padding: 10px 12px;
   }
 
   .cta-box .btn-cta {
     width: 100%;
+  }
+
+  .legend {
+    gap: 6px;
+    font-size: 0.72rem;
+    margin-top: 6px;
   }
 }
