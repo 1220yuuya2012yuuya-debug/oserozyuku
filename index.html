@@ -55,13 +55,30 @@
       </svg>
       <span>問題</span>
     </button>
-    <button type="button" class="drawer-item" data-drawer-tab="play">
+    <button type="button" class="drawer-item" data-drawer-tab="play" data-play-mode="step3">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="12" cy="12" r="5"></circle>
+        <circle cx="12" cy="12" r="1.5"></circle>
+      </svg>
+      <span>練習試合（STEP 3）</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="play" data-play-mode="free">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
         <line x1="3" y1="12" x2="21" y2="12"></line>
         <line x1="12" y1="3" x2="12" y2="21"></line>
       </svg>
-      <span>対戦</span>
+      <span>フリー対戦</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="play" data-play-mode="online">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      <span>友達と対戦</span>
     </button>
 
     <hr class="drawer-divider">
@@ -145,7 +162,7 @@
       <p class="home-progress-note" id="home-progress-note">実装済みの全単元の完了状況を表示しています。</p>
     </div>
 
-    <!-- 3. メイン3機能へのクイックカード -->
+    <!-- 3. メイン5機能へのクイックカード -->
     <div class="home-section-label">メインメニュー</div>
     <div class="home-quick-grid">
       <button type="button" class="home-quick-card" data-home-nav="lesson">
@@ -153,7 +170,7 @@
           <span class="step-label">STEP 1</span>
           <span class="home-quick-arrow" aria-hidden="true">→</span>
         </div>
-        <div class="home-quick-title">1. 授業</div>
+        <div class="home-quick-title">授業</div>
         <p class="home-quick-desc">カリキュラムに沿って、勝つための基本と中割りなどの手筋をスライドで学びます。</p>
       </button>
 
@@ -162,17 +179,35 @@
           <span class="step-label step-2">STEP 2</span>
           <span class="home-quick-arrow" aria-hidden="true">→</span>
         </div>
-        <div class="home-quick-title">2. 問題（演習）</div>
+        <div class="home-quick-title">問題（演習）</div>
         <p class="home-quick-desc">各ブロックの確認クイズ・実践問題と、次の一手ドリルで手筋を定着させます。</p>
       </button>
 
-      <button type="button" class="home-quick-card" data-home-nav="play">
+      <button type="button" class="home-quick-card" data-home-nav="play" data-play-mode="step3">
         <div class="home-quick-head">
           <span class="step-label step-3">STEP 3</span>
           <span class="home-quick-arrow" aria-hidden="true">→</span>
         </div>
-        <div class="home-quick-title">3. CPUと対戦</div>
-        <p class="home-quick-desc">Lv1〜Lv3のCPUと対局し、開放度やBook評価値を見ながら実戦力を鍛えます。</p>
+        <div class="home-quick-title">練習試合（STEP 3）</div>
+        <p class="home-quick-desc">授業の復習用。各ブロック専用CPUと対戦して学んだ手筋を実戦で試します。</p>
+      </button>
+
+      <button type="button" class="home-quick-card" data-home-nav="play" data-play-mode="free">
+        <div class="home-quick-head">
+          <span class="step-label step-free">FREE</span>
+          <span class="home-quick-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="home-quick-title">フリー対戦</div>
+        <p class="home-quick-desc">授業に関係なく自由にLv1〜Lv3のCPUと対局できます。戦績もレベル別に記録されます。</p>
+      </button>
+
+      <button type="button" class="home-quick-card" data-home-nav="play" data-play-mode="online">
+        <div class="home-quick-head">
+          <span class="step-label step-online">ONLINE</span>
+          <span class="home-quick-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="home-quick-title">友達と対戦</div>
+        <p class="home-quick-desc">パーティコードを使って友達とリアルタイム対戦できます（オンライン接続時）。</p>
       </button>
     </div>
 
@@ -244,6 +279,10 @@
                 <div class="row-labels" id="unit-row-labels"></div>
                 <div class="board" id="unit-board"></div>
               </div>
+            </div>
+            <div class="board-history-bar">
+              <button type="button" class="btn btn-sm board-history-btn" id="btn-unit-prev" aria-label="1手戻る" disabled>← 戻る</button>
+              <button type="button" class="btn btn-sm board-history-btn" id="btn-unit-next" aria-label="1手進む" disabled>進む →</button>
             </div>
             <div class="lesson-board-bar">
               <span class="lesson-mob-label" id="unit-mob-text">着手可能数 黒: 0 ／ 白: 0</span>
@@ -420,8 +459,85 @@
     </div>
   </section>
 
-  <!-- ==================== TAB 3: 対戦（CPU対戦） ==================== -->
+  <!-- ==================== TAB 3: 対戦（CPU対戦・オンライン対戦） ==================== -->
   <section id="tab-play" class="tab-panel">
+    <div class="play-mode-bar" role="tablist" aria-label="対戦モード切替">
+      <button type="button" class="pill-btn active" id="btn-play-free" role="tab" aria-selected="true">フリー対戦（通常）</button>
+      <button type="button" class="pill-btn" id="btn-play-step3" role="tab" aria-selected="false">STEP 3：練習試合</button>
+      <button type="button" class="pill-btn" id="btn-play-online" role="tab" aria-selected="false">友達と対戦</button>
+    </div>
+
+    <div class="step3-banner-panel" id="play-step3-panel" style="display:none;">
+      <div class="step3-banner-top">
+        <div class="step3-banner-title-wrap">
+          <span class="step-label step-3">STEP 3</span>
+          <strong class="step3-banner-heading" id="step3-block-heading">ブロック1 練習試合：最初から石を取り過ぎない</strong>
+        </div>
+        <div class="step3-block-picker">
+          <label for="step3-block-select" class="step3-picker-label">ブロック切替：</label>
+          <select id="step3-block-select" class="ctrl-select ctrl-select-sm" title="練習試合のブロックを選択"></select>
+        </div>
+      </div>
+      <div class="step3-goal-row">
+        <span class="step3-goal-label">この試合で意識すること</span>
+        <span class="step3-goal-text" id="step3-goal-text"></span>
+      </div>
+    </div>
+
+    <div class="online-panel" id="play-online-panel" style="display:none;">
+      <div class="online-panel-head">
+        <div class="online-panel-title-wrap">
+          <span class="step-label step-online">ONLINE</span>
+          <strong class="online-panel-heading">友達とパーティコード対戦</strong>
+        </div>
+        <span class="online-conn-badge is-idle" id="online-conn-badge">未接続</span>
+      </div>
+
+      <div class="status-box warn" id="online-offline-note" style="display:none;">
+        オンライン接続時（GitHub Pages等）に利用できます。現在の環境ではオフライン学習・CPU対戦をご利用ください。
+      </div>
+
+      <!-- 状態1：ロビー（部屋を作る / コードを入力して参加） -->
+      <div class="online-lobby-grid" id="online-lobby">
+        <div class="online-box">
+          <div class="online-box-title">部屋を作る（黒番・先手）</div>
+          <p class="online-box-desc">パーティコードを発行して友達に伝えます。</p>
+          <button type="button" class="btn btn-primary" id="btn-online-create">部屋を作る</button>
+        </div>
+        <div class="online-box">
+          <div class="online-box-title">部屋に参加する（白番・後手）</div>
+          <p class="online-box-desc">友達から聞いた数字コードを入力して参加します。</p>
+          <div class="online-join-row">
+            <input type="text" id="online-code-input" class="online-code-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="例: 4829" autocomplete="off" aria-label="パーティコード">
+            <button type="button" class="btn btn-primary" id="btn-online-join">参加する</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 状態2：ホスト待機中（コード表示・コピー・キャンセル） -->
+      <div class="online-waiting-box" id="online-waiting" style="display:none;">
+        <div class="online-waiting-info">
+          <span class="online-waiting-label">このパーティコードを友達に伝えてください（接続待機中…）</span>
+          <div class="online-code-display-row">
+            <strong class="online-code-big" id="online-room-code">----</strong>
+            <button type="button" class="btn btn-sm" id="btn-online-copy">コードをコピー</button>
+            <span class="online-copy-msg" id="online-copy-msg" aria-live="polite"></span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-online-cancel">キャンセル（部屋を閉じる）</button>
+      </div>
+
+      <!-- 状態3：対局中（接続状態・自分の色・手番・切断） -->
+      <div class="online-connected-bar" id="online-connected-bar" style="display:none;">
+        <div class="online-connected-badges">
+          <span class="online-meta-pill">部屋コード：<strong id="online-active-code">----</strong></span>
+          <span class="online-meta-pill" id="online-my-color-badge">あなた：黒（先手）</span>
+          <span class="online-turn-pill" id="online-turn-badge">あなたの手番</span>
+        </div>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-online-leave">部屋を抜ける</button>
+      </div>
+    </div>
+
     <div class="goal-banner" id="play-goal-banner" style="display:none;">
       <span id="play-goal-text"></span>
       <button type="button" class="btn btn-sm" id="btn-dismiss-goal">消去</button>
@@ -436,7 +552,11 @@
             <div class="board" id="play-board"></div>
           </div>
         </div>
-        <div class="legend">
+        <div class="board-history-bar" id="play-history-bar">
+          <button type="button" class="btn btn-sm board-history-btn" id="btn-play-prev" aria-label="1手戻る" disabled>← 戻る</button>
+          <button type="button" class="btn btn-sm board-history-btn" id="btn-play-next" aria-label="1手進む" disabled>進む →</button>
+        </div>
+        <div class="legend" id="play-legend">
           <span><span class="legend-dot" style="background:#0ea5e9;border:1px solid #fde047"></span>📖 Book最善手</span>
           <span><span class="legend-dot" style="background:#34d399"></span>📖 Book(+評価)</span>
           <span><span class="legend-dot" style="background:#f87171"></span>📖 Book(-評価)</span>
@@ -444,6 +564,9 @@
           <span><span class="legend-dot" style="background:#facc15"></span>開放度 3〜5</span>
           <span><span class="legend-dot" style="background:#f59e0b"></span>Cマス</span>
           <span><span class="legend-dot" style="background:#ef4444"></span>Xマス</span>
+        </div>
+        <div class="legend" id="play-online-legend" style="display:none;">
+          <span>オンライン対戦ルール：置ける場所（合法手）のみ表示されます。</span>
         </div>
       </div>
 
@@ -489,8 +612,15 @@
 
         <div class="status-box" id="play-status">あなた（黒）の番です。盤面の合法手をクリックしてください。</div>
 
-        <div class="card" style="margin-top:12px;">
+        <div class="card" id="play-cpu-settings-card" style="margin-top:12px;">
           <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">対局設定・操作</div>
+          <div class="step3-cpu-card" id="step3-cpu-card" style="display:none;">
+            <div class="step3-cpu-head">
+              <span class="step3-cpu-tag">専用CPU</span>
+              <strong class="step3-cpu-name" id="step3-cpu-name">石欲張りCPU</strong>
+            </div>
+            <p class="step3-cpu-desc" id="step3-cpu-desc"></p>
+          </div>
           <div class="control-row">
             <select id="cpu-level" class="ctrl-select" title="CPUの強さ">
               <option value="1">CPU Lv1：多く取る初心者</option>
@@ -503,13 +633,26 @@
             </select>
           </div>
           <div class="control-row" style="margin-bottom:0;">
-            <button class="btn" id="btn-undo">待った</button>
             <button class="btn" id="btn-hint">ヒント</button>
             <button class="btn btn-primary" id="btn-reset">リセット</button>
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="play-online-actions-card" style="display:none;margin-top:12px;">
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">オンライン対局操作</div>
+          <div class="online-rematch-box" id="online-rematch-box" style="display:none;">
+            <p class="online-rematch-note" id="online-rematch-note">終局しました。先後を入れ替えて再戦できます。</p>
+            <div class="control-row" style="margin-bottom:8px;">
+              <button type="button" class="btn btn-primary" id="btn-online-rematch">もう一度対戦（先後交代）</button>
+            </div>
+          </div>
+          <div class="control-row" style="margin-bottom:0;">
+            <button type="button" class="btn btn-danger" id="btn-online-leave-bottom">部屋を抜ける（切断）</button>
+          </div>
+          <p class="sub-note">※公平性のため、オンライン対戦中は合法手の表示のみ有効です（学習アシスト・戻る／進む・ヒントは無効）。</p>
+        </div>
+
+        <div class="card" id="play-assist-card">
           <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">学習アシスト（ON / OFF）</div>
           <div class="toggle-list">
             <label class="toggle-item">
@@ -811,6 +954,7 @@
 
 <script src="data.js"></script>
 <script src="book.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

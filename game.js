@@ -467,6 +467,139 @@ const OthelloAI = {
     return bestMove;
   },
 
+  // STEP 3練習試合 専用CPU定義（ブロックIDに紐づけ、ブロック5以降もここへ追加可能）
+  step3Profiles: {
+    "block-1": {
+      name: "石欲張りCPU",
+      description: "序〜中盤はとにかく最も多く石を返せる手を優先して打ってきます。こちらは石を取り過ぎずに受け、相手の打てる場所が減る感覚を体感しましょう。",
+      goalText: "序盤はできるだけ少なく取ることを意識して打ってみよう（全滅には注意！）",
+      strategy: "pickStep3Block1"
+    },
+    "block-2": {
+      name: "外打ち・開放CPU",
+      description: "中割りを狙わず、開放度が大きくなりやすい手や外側に石が増える手を優先して打ってきます。中割りと1方向返しで主導権を握る練習に最適です。",
+      goalText: "1方向返しと中割りを意識して、自分の打てる箇所数を相手より多く保とう",
+      strategy: "pickStep3Block2"
+    },
+    "block-3": {
+      name: "うっかりX・C型CPU",
+      description: "基本はLv2相当で打ちますが、Xマス・Cマスが打てる局面でうっかり打ってくることがあります。危険マスを避けつつ隅と確定石を狙いましょう。",
+      goalText: "辺を取りすぎず、理由のないX・C打ちを避けて隅と確定石を狙おう！",
+      strategy: "pickStep3Block3"
+    },
+    "block-4": {
+      name: "中盤実践CPU",
+      description: "Lv2〜3ベースで手ごわく打ってきます。返し戻しを避け、開放度と着手可能数を意識して中割りを徹底すればしっかり競り勝てます。",
+      goalText: "むき出しになりにくい中割り・開放度と着手可能数を意識して競り勝とう",
+      strategy: "pickStep3Block4"
+    }
+  },
+
+  getStep3CpuProfile(blockId) {
+    if (blockId && Object.prototype.hasOwnProperty.call(this.step3Profiles, blockId)) {
+      return this.step3Profiles[blockId];
+    }
+    return {
+      name: "練習試合CPU",
+      description: "授業で学んだ手筋を意識しながら対局できる練習用CPUです。",
+      goalText: "授業で学んだ手筋を意識して打ってみよう",
+      strategy: null
+    };
+  },
+
+  // ブロック1：石欲張りCPU（序〜中盤は最多返し優先、終盤は通常寄り）
+  pickStep3Block1(board, player, moves) {
+    const { empty } = Othello.countDiscs(board);
+    if (empty > 12) {
+      return this.pickLv1(board, moves);
+    }
+    return this.pickLv2(board, player, moves);
+  },
+
+  // ブロック2：外打ち・開放CPU（中割りを避け、開放度が大きい手・外側の手を優先）
+  pickStep3Block2(board, player, moves) {
+    const { empty } = Othello.countDiscs(board);
+    if (empty <= 8) {
+      return this.pickLv2(board, player, moves);
+    }
+
+    const scored = moves.map(m => {
+      const lib = Othello.calcLiberty(board, m.r, m.c, m.flips);
+      const outerDist = Math.max(Math.abs(m.r - 3.5), Math.abs(m.c - 3.5));
+      let score = lib * 7 + outerDist * 8 + m.flips.length * 1.5;
+      if (lib === 0) score -= 30;
+      return { move: m, lib, score };
+    });
+
+    if (Math.random() < 0.85) {
+      let bestScore = -Infinity;
+      let bestMove = scored[0].move;
+      for (const item of scored) {
+        const val = item.score + Math.random() * 4;
+        if (val > bestScore) {
+          bestScore = val;
+          bestMove = item.move;
+        }
+      }
+      return bestMove;
+    }
+
+    const nonNakawari = scored.filter(item => item.lib > 0);
+    const pool = nonNakawari.length > 0 ? nonNakawari : scored;
+    return pool[Math.floor(Math.random() * pool.length)].move;
+  },
+
+  // ブロック3：うっかりX・C型CPU（基本はLv2相当、X/Cが打てる局面で一定確率でうっかり打つ）
+  pickStep3Block3(board, player, moves) {
+    const cornerMoves = moves.filter(m => (m.r === 0 || m.r === 7) && (m.c === 0 || m.c === 7));
+    if (cornerMoves.length > 0) {
+      return cornerMoves[Math.floor(Math.random() * cornerMoves.length)];
+    }
+
+    const dangerMap = Othello.getDangerMap(board);
+    const dangerMoves = moves.filter(m => {
+      const tag = dangerMap[`${m.r},${m.c}`];
+      return tag === "X" || tag === "C";
+    });
+
+    if (dangerMoves.length > 0 && Math.random() < 0.45) {
+      return dangerMoves[Math.floor(Math.random() * dangerMoves.length)];
+    }
+
+    return this.pickLv2(board, player, moves);
+  },
+
+  // ブロック4：中盤実践CPU（Lv2〜3ベース、中割り徹底で競り勝てる実践バランス）
+  pickStep3Block4(board, player, moves) {
+    const { empty } = Othello.countDiscs(board);
+    const opp = Othello.opponent(player);
+    const depth = empty <= 10 ? 2 : 1;
+    const noiseRange = empty <= 10 ? 8 : 14;
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+
+    for (const m of moves) {
+      const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
+      const libBonus = -Othello.calcLiberty(board, m.r, m.c, m.flips) * 1.4;
+      const val = this.alphaBeta(next, depth, -Infinity, Infinity, opp, player) + libBonus + Math.random() * noiseRange;
+      if (val > bestScore) {
+        bestScore = val;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  },
+
+  chooseStep3Move(board, player, blockId) {
+    const moves = Othello.getValidMoves(board, player);
+    if (moves.length === 0) return null;
+    const profile = this.step3Profiles[blockId];
+    if (profile && profile.strategy && typeof this[profile.strategy] === "function") {
+      return this[profile.strategy](board, player, moves);
+    }
+    return this.pickLv2(board, player, moves);
+  },
+
   chooseMove(board, player, level) {
     const moves = Othello.getValidMoves(board, player);
     if (moves.length === 0) return null;
@@ -814,11 +947,16 @@ const HomeApp = {
     document.querySelectorAll("[data-home-nav]").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.homeNav;
+        const playMode = btn.dataset.playMode;
         if (!target) return;
         DrawerUI.close();
         switchTab(target);
         if (target === "lesson" && LessonApp.view === "overview") {
           LessonApp.renderOverview();
+        } else if (target === "play") {
+          if (playMode === "step3") PlayApp.openStep3Mode();
+          else if (playMode === "online") PlayApp.openOnlineMode();
+          else PlayApp.openFreeMode();
         }
         window.scrollTo({ top: 0, behavior: "auto" });
       });
@@ -1095,10 +1233,15 @@ const DrawerUI = {
     document.querySelectorAll(".drawer-item").forEach(item => {
       item.addEventListener("click", () => {
         const target = item.dataset.drawerTab;
+        const playMode = item.dataset.playMode;
         if (target) {
           switchTab(target);
           if (target === "lesson" && LessonApp.view === "overview") {
             LessonApp.renderOverview();
+          } else if (target === "play") {
+            if (playMode === "step3") PlayApp.openStep3Mode();
+            else if (playMode === "online") PlayApp.openOnlineMode();
+            else PlayApp.openFreeMode();
           }
           window.scrollTo({ top: 0, behavior: "auto" });
         }
@@ -1520,6 +1663,21 @@ function updateMenuButtonState() {
   menuBtn.classList.toggle("active", DrawerUI.isOpen || isSubActive);
 }
 
+function updateDrawerActiveState() {
+  const activePlayMode = (typeof PlayApp !== "undefined" && (PlayApp.playMode === "step3" || PlayApp.playMode === "online"))
+    ? PlayApp.playMode
+    : "free";
+
+  document.querySelectorAll(".drawer-item").forEach(item => {
+    const tab = item.dataset.drawerTab;
+    let isActive = tab === currentActiveTab;
+    if (isActive && tab === "play" && item.dataset.playMode) {
+      isActive = item.dataset.playMode === activePlayMode;
+    }
+    item.classList.toggle("active", isActive);
+  });
+}
+
 function switchTab(target) {
   const safeTarget = (MAIN_TABS.has(target) || SUB_TABS.has(target)) ? target : "home";
   GlossaryUI.close();
@@ -1533,10 +1691,7 @@ function switchTab(target) {
     p.classList.toggle("active", p.id === `tab-${safeTarget}`);
   });
 
-  document.querySelectorAll(".drawer-item").forEach(item => {
-    item.classList.toggle("active", item.dataset.drawerTab === safeTarget);
-  });
-
+  updateDrawerActiveState();
   updateMenuButtonState();
 
   if (safeTarget === "home") {
@@ -1677,13 +1832,612 @@ function renderBoardElement(containerId, board, options = {}) {
   }
 }
 
+/* -------------------- 友達とパーティコード対戦（PeerJS / WebRTC） -------------------- */
+const OnlineMatch = {
+  ROOM_PREFIX: "othello-app-room-",
+  peer: null,
+  conn: null,
+  state: "idle", // "idle" | "creating" | "waiting" | "connecting" | "playing"
+  role: null,    // "host" | "guest" | null
+  roomCode: "",
+  myColor: BLACK,
+  manualClose: false,
+  retryCount: 0,
+  connectTimeout: null,
+  copyMsgTimer: null,
+  rematchRequestedByMe: false,
+  rematchRequestedByPeer: false,
+  gameStarted: false,
+
+  init() {
+    const btnCreate = document.getElementById("btn-online-create");
+    const btnJoin = document.getElementById("btn-online-join");
+    const codeInput = document.getElementById("online-code-input");
+    const btnCopy = document.getElementById("btn-online-copy");
+    const btnCancel = document.getElementById("btn-online-cancel");
+    const btnLeave = document.getElementById("btn-online-leave");
+    const btnLeaveBottom = document.getElementById("btn-online-leave-bottom");
+    const btnRematch = document.getElementById("btn-online-rematch");
+
+    if (btnCreate) btnCreate.addEventListener("click", () => this.createRoom());
+    if (btnJoin) btnJoin.addEventListener("click", () => this.joinRoom());
+    if (codeInput) {
+      codeInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this.joinRoom();
+        }
+      });
+    }
+    if (btnCopy) btnCopy.addEventListener("click", () => this.copyRoomCode());
+    if (btnCancel) btnCancel.addEventListener("click", () => this.disconnect(true, true, "部屋を閉じました。"));
+    if (btnLeave) btnLeave.addEventListener("click", () => this.disconnect(true, true, "部屋を抜けました。"));
+    if (btnLeaveBottom) btnLeaveBottom.addEventListener("click", () => this.disconnect(true, true, "部屋を抜けました。"));
+    if (btnRematch) btnRematch.addEventListener("click", () => this.handleRematchClick());
+
+    window.addEventListener("online", () => this.refreshAvailability());
+    window.addEventListener("offline", () => {
+      if (this.state !== "idle") {
+        this.disconnect(false, true, "ネットワーク接続が切れました。オンライン接続時に再度お試しください。", "warn");
+      } else {
+        this.refreshAvailability();
+      }
+    });
+    window.addEventListener("beforeunload", () => {
+      this.send({ type: "leave" });
+      this.cleanupResources();
+    });
+
+    this.refreshAvailability();
+  },
+
+  isAvailable() {
+    const hasPeer = typeof Peer === "function";
+    const isOnline = (typeof navigator === "undefined") || (navigator.onLine !== false);
+    const isFileProtocol = (typeof window !== "undefined" && window.location && window.location.protocol === "file:");
+    return hasPeer && isOnline && !isFileProtocol;
+  },
+
+  isPlaying() {
+    return this.state === "playing" && Boolean(this.conn && this.conn.open);
+  },
+
+  generateRoomCode() {
+    return String(1000 + Math.floor(Math.random() * 9000));
+  },
+
+  normalizeCodeInput(raw) {
+    return String(raw || "")
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[^0-9]/g, "")
+      .slice(0, 6);
+  },
+
+  clearConnectTimeout() {
+    if (this.connectTimeout) {
+      clearTimeout(this.connectTimeout);
+      this.connectTimeout = null;
+    }
+  },
+
+  cleanupResources() {
+    this.clearConnectTimeout();
+    this.manualClose = true;
+    if (this.conn) {
+      try { this.conn.close(); } catch (e) {}
+      this.conn = null;
+    }
+    if (this.peer) {
+      try { this.peer.destroy(); } catch (e) {}
+      this.peer = null;
+    }
+  },
+
+  send(payload) {
+    if (!this.conn || !this.conn.open) return false;
+    try {
+      this.conn.send(payload);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  createRoom(isRetry = false) {
+    if (!this.isAvailable()) {
+      this.refreshAvailability();
+      return;
+    }
+    if (!isRetry) {
+      this.retryCount = 0;
+    }
+    this.cleanupResources();
+    this.manualClose = false;
+    this.role = "host";
+    this.myColor = BLACK;
+    this.roomCode = this.generateRoomCode();
+    this.state = "creating";
+    this.gameStarted = false;
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+
+    this.syncUI();
+    PlayApp.setStatus("部屋を作成しています…", "");
+
+    const peerId = this.ROOM_PREFIX + this.roomCode;
+    let peer;
+    try {
+      peer = new Peer(peerId);
+    } catch (e) {
+      this.handleFatalError("通信の初期化に失敗しました。時間をおいて再度お試しください。");
+      return;
+    }
+
+    this.peer = peer;
+
+    this.connectTimeout = setTimeout(() => {
+      if (this.state === "creating") {
+        this.handleFatalError("シグナリングサーバーへ接続できませんでした。通信環境を確認してください。");
+      }
+    }, 12000);
+
+    peer.on("open", () => {
+      if (this.peer !== peer) return;
+      this.clearConnectTimeout();
+      this.state = "waiting";
+      this.syncUI();
+      PlayApp.setStatus(`パーティコード「${this.roomCode}」を発行しました。友達の参加を待っています…`, "");
+      PlayApp.render();
+    });
+
+    peer.on("connection", conn => {
+      if (this.peer !== peer) return;
+      if (this.conn && this.conn.open) {
+        try { conn.close(); } catch (e) {}
+        return;
+      }
+      this.attachConnection(conn);
+    });
+
+    peer.on("error", err => {
+      if (this.peer !== peer || this.manualClose) return;
+      const errType = err && err.type ? err.type : "";
+      if (errType === "unavailable-id" && this.state === "creating" && this.retryCount < 3) {
+        this.retryCount++;
+        this.createRoom(true);
+        return;
+      }
+      this.handleFatalError("部屋の作成または通信でエラーが発生しました。もう一度お試しください。");
+    });
+
+    peer.on("disconnected", () => {
+      if (this.peer !== peer || this.manualClose) return;
+      if (this.state === "waiting") {
+        this.handleFatalError("サーバーとの接続が切れました。再度「部屋を作る」を押してください。");
+      }
+    });
+  },
+
+  joinRoom() {
+    if (!this.isAvailable()) {
+      this.refreshAvailability();
+      return;
+    }
+    const inputEl = document.getElementById("online-code-input");
+    const code = this.normalizeCodeInput(inputEl ? inputEl.value : "");
+    if (inputEl) inputEl.value = code;
+
+    if (code.length < 4 || code.length > 6) {
+      PlayApp.setStatus("パーティコードは4〜6桁の半角数字で入力してください。", "warn");
+      return;
+    }
+
+    this.cleanupResources();
+    this.manualClose = false;
+    this.role = "guest";
+    this.myColor = WHITE;
+    this.roomCode = code;
+    this.state = "connecting";
+    this.gameStarted = false;
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+
+    this.syncUI();
+    PlayApp.setStatus(`パーティコード「${code}」の部屋に接続しています…`, "");
+
+    let peer;
+    try {
+      peer = new Peer();
+    } catch (e) {
+      this.handleFatalError("通信の初期化に失敗しました。時間をおいて再度お試しください。");
+      return;
+    }
+
+    this.peer = peer;
+
+    this.connectTimeout = setTimeout(() => {
+      if (this.state === "connecting") {
+        this.handleFatalError(`部屋「${code}」に接続できませんでした。コードが正しいか、相手が待機中か確認してください。`);
+      }
+    }, 12000);
+
+    peer.on("open", () => {
+      if (this.peer !== peer) return;
+      try {
+        const conn = peer.connect(this.ROOM_PREFIX + code, { reliable: true });
+        this.attachConnection(conn);
+      } catch (e) {
+        this.handleFatalError("部屋への接続開始に失敗しました。");
+      }
+    });
+
+    peer.on("error", err => {
+      if (this.peer !== peer || this.manualClose) return;
+      const errType = err && err.type ? err.type : "";
+      if (errType === "peer-unavailable") {
+        this.handleFatalError(`パーティコード「${code}」の部屋が見つかりませんでした。コードを確認してください。`);
+      } else {
+        this.handleFatalError("接続中にエラーが発生しました。通信環境とコードを確認して再度お試しください。");
+      }
+    });
+  },
+
+  attachConnection(conn) {
+    this.conn = conn;
+    let opened = false;
+
+    const onOpen = () => {
+      if (opened || this.conn !== conn) return;
+      opened = true;
+      this.clearConnectTimeout();
+      this.state = "playing";
+      this.rematchRequestedByMe = false;
+      this.rematchRequestedByPeer = false;
+
+      if (this.role === "host") {
+        this.myColor = BLACK;
+        this.send({ type: "start", hostColor: BLACK, roomCode: this.roomCode });
+        this.gameStarted = true;
+        this.syncUI();
+        PlayApp.startOnlineMatch(this.myColor, false);
+      } else {
+        // ゲスト側：ホストからの start 通知を待つ（未着でも既定の白番で開始できるよう保険）
+        this.syncUI();
+        if (!this.gameStarted) {
+          this.gameStarted = true;
+          PlayApp.startOnlineMatch(WHITE, false);
+        }
+      }
+    };
+
+    if (conn.open) {
+      onOpen();
+    } else {
+      conn.on("open", onOpen);
+    }
+
+    conn.on("data", data => {
+      if (this.conn !== conn) return;
+      this.handleIncomingData(data);
+    });
+
+    conn.on("close", () => {
+      if (this.conn !== conn || this.manualClose) return;
+      this.disconnect(false, true, "相手との接続が切れました。新しい部屋を作るか再参加してください。", "warn");
+    });
+
+    conn.on("error", () => {
+      if (this.conn !== conn || this.manualClose) return;
+      this.disconnect(false, true, "通信エラーにより接続が切断されました。", "ng");
+    });
+  },
+
+  handleIncomingData(data) {
+    if (!data || typeof data !== "object") return;
+
+    if (data.type === "start") {
+      const hostColor = data.hostColor === WHITE ? WHITE : BLACK;
+      const guestColor = Othello.opponent(hostColor);
+      this.myColor = this.role === "host" ? hostColor : guestColor;
+      this.state = "playing";
+      this.gameStarted = true;
+      this.rematchRequestedByMe = false;
+      this.rematchRequestedByPeer = false;
+      this.syncUI();
+      PlayApp.startOnlineMatch(this.myColor, false);
+      return;
+    }
+
+    if (data.type === "move") {
+      if (!this.isPlaying()) return;
+      const r = Number(data.r);
+      const c = Number(data.c);
+      if (Othello.inBounds(r, c)) {
+        PlayApp.applyOnlineMove(r, c, false);
+      }
+      return;
+    }
+
+    if (data.type === "rematch_request") {
+      if (!this.isPlaying() || !PlayApp.gameOver) return;
+      if (this.rematchRequestedByMe) {
+        this.send({ type: "rematch_accept" });
+        this.startRematch();
+      } else {
+        this.rematchRequestedByPeer = true;
+        this.syncRematchUI();
+        PlayApp.setStatus("相手が「もう一度対戦（先後交代）」を希望しています！承諾すると再戦が始まります。", "ok");
+      }
+      return;
+    }
+
+    if (data.type === "rematch_accept") {
+      if (!this.isPlaying() || !PlayApp.gameOver) return;
+      this.startRematch();
+      return;
+    }
+
+    if (data.type === "leave") {
+      this.disconnect(false, true, "相手が部屋を抜けました。", "warn");
+    }
+  },
+
+  sendMove(r, c) {
+    return this.send({ type: "move", r, c });
+  },
+
+  onGameOver() {
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+    this.syncRematchUI();
+    this.updateTurnUI();
+  },
+
+  handleRematchClick() {
+    if (!this.isPlaying() || !PlayApp.gameOver) return;
+
+    if (this.rematchRequestedByPeer) {
+      this.send({ type: "rematch_accept" });
+      this.startRematch();
+      return;
+    }
+
+    if (this.rematchRequestedByMe) return;
+    this.rematchRequestedByMe = true;
+    this.send({ type: "rematch_request" });
+    this.syncRematchUI();
+    PlayApp.setStatus("再戦リクエストを送信しました。相手の承認を待っています…", "");
+  },
+
+  startRematch() {
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+    this.myColor = Othello.opponent(this.myColor);
+    this.syncUI();
+    PlayApp.startOnlineMatch(this.myColor, true);
+  },
+
+  disconnect(notifyPeer = true, showStatus = true, customMsg = null, msgType = "") {
+    if (notifyPeer) {
+      this.send({ type: "leave" });
+    }
+    this.cleanupResources();
+    this.state = "idle";
+    this.role = null;
+    this.roomCode = "";
+    this.gameStarted = false;
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+
+    this.syncUI();
+
+    if (PlayApp.playMode === "online") {
+      PlayApp.resetOnlineBoardState(
+        showStatus ? (customMsg || "部屋を作るか、パーティコードを入力して参加してください。") : null,
+        msgType
+      );
+    }
+  },
+
+  handleFatalError(message) {
+    this.cleanupResources();
+    this.state = "idle";
+    this.role = null;
+    this.roomCode = "";
+    this.gameStarted = false;
+    this.rematchRequestedByMe = false;
+    this.rematchRequestedByPeer = false;
+
+    this.syncUI();
+    if (PlayApp.playMode === "online") {
+      PlayApp.resetOnlineBoardState(message, "ng");
+    }
+  },
+
+  copyRoomCode() {
+    if (!this.roomCode) return;
+    const msgEl = document.getElementById("online-copy-msg");
+    const showCopied = () => {
+      if (!msgEl) return;
+      msgEl.textContent = "コピーしました";
+      if (this.copyMsgTimer) clearTimeout(this.copyMsgTimer);
+      this.copyMsgTimer = setTimeout(() => {
+        msgEl.textContent = "";
+      }, 2200);
+    };
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(this.roomCode).then(showCopied).catch(() => {
+          this.fallbackCopyText(this.roomCode, showCopied);
+        });
+      } else {
+        this.fallbackCopyText(this.roomCode, showCopied);
+      }
+    } catch (e) {
+      this.fallbackCopyText(this.roomCode, showCopied);
+    }
+  },
+
+  fallbackCopyText(text, onDone) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (onDone) onDone();
+    } catch (e) {
+      // コピー不可環境でもエラーにしない
+    }
+  },
+
+  refreshAvailability() {
+    this.syncUI();
+    if (PlayApp.playMode === "online" && this.state === "idle") {
+      if (!this.isAvailable()) {
+        PlayApp.setStatus("オンライン接続時（GitHub Pages等）に利用できます。", "warn");
+      } else {
+        PlayApp.setStatus("「部屋を作る」か、友達のパーティコードを入力して「参加する」を押してください。", "");
+      }
+      PlayApp.render();
+    }
+  },
+
+  syncRematchUI() {
+    const box = document.getElementById("online-rematch-box");
+    const note = document.getElementById("online-rematch-note");
+    const btn = document.getElementById("btn-online-rematch");
+    if (!box || !note || !btn) return;
+
+    const showBox = this.isPlaying() && PlayApp.gameOver;
+    box.style.display = showBox ? "block" : "none";
+    if (!showBox) return;
+
+    if (this.rematchRequestedByPeer) {
+      note.textContent = "相手が先後を入れ替えての再戦を希望しています！";
+      btn.disabled = false;
+      btn.textContent = "再戦を承諾する（先後交代）";
+    } else if (this.rematchRequestedByMe) {
+      note.textContent = "再戦リクエストを送信しました。相手の承認を待っています…";
+      btn.disabled = true;
+      btn.textContent = "承認待ち…";
+    } else {
+      note.textContent = "終局しました。先後を入れ替えてもう一度対戦できます。";
+      btn.disabled = false;
+      btn.textContent = "もう一度対戦（先後交代）";
+    }
+  },
+
+  updateTurnUI() {
+    const colorBadge = document.getElementById("online-my-color-badge");
+    const turnBadge = document.getElementById("online-turn-badge");
+    if (colorBadge) {
+      colorBadge.textContent = this.myColor === BLACK ? "あなた：黒（先手）" : "あなた：白（後手）";
+    }
+    if (turnBadge) {
+      if (!this.isPlaying()) {
+        turnBadge.textContent = "待機中";
+        turnBadge.className = "online-turn-pill is-opp-turn";
+      } else if (PlayApp.gameOver) {
+        turnBadge.textContent = "終局";
+        turnBadge.className = "online-turn-pill is-gameover";
+      } else if (PlayApp.turn === this.myColor) {
+        turnBadge.textContent = "あなたの手番";
+        turnBadge.className = "online-turn-pill is-my-turn";
+      } else {
+        turnBadge.textContent = "相手の手番";
+        turnBadge.className = "online-turn-pill is-opp-turn";
+      }
+    }
+  },
+
+  syncUI() {
+    const available = this.isAvailable();
+    const offlineNote = document.getElementById("online-offline-note");
+    const lobby = document.getElementById("online-lobby");
+    const waiting = document.getElementById("online-waiting");
+    const connectedBar = document.getElementById("online-connected-bar");
+    const actionsCard = document.getElementById("play-online-actions-card");
+    const connBadge = document.getElementById("online-conn-badge");
+    const btnCreate = document.getElementById("btn-online-create");
+    const btnJoin = document.getElementById("btn-online-join");
+    const codeInput = document.getElementById("online-code-input");
+    const roomCodeEl = document.getElementById("online-room-code");
+    const activeCodeEl = document.getElementById("online-active-code");
+
+    if (offlineNote) {
+      offlineNote.style.display = available ? "none" : "block";
+    }
+
+    const disableLobbyInputs = !available || this.state === "creating" || this.state === "connecting";
+    if (btnCreate) btnCreate.disabled = disableLobbyInputs;
+    if (btnJoin) btnJoin.disabled = disableLobbyInputs;
+    if (codeInput) codeInput.disabled = disableLobbyInputs;
+
+    if (lobby) {
+      lobby.style.display = (this.state === "idle" || this.state === "creating" || this.state === "connecting")
+        ? "grid"
+        : "none";
+    }
+    if (waiting) {
+      waiting.style.display = this.state === "waiting" ? "flex" : "none";
+    }
+    if (connectedBar) {
+      connectedBar.style.display = this.state === "playing" ? "flex" : "none";
+    }
+    if (actionsCard && PlayApp.playMode === "online") {
+      actionsCard.style.display = this.state === "playing" ? "block" : "none";
+    }
+
+    if (roomCodeEl) roomCodeEl.textContent = this.roomCode || "----";
+    if (activeCodeEl) activeCodeEl.textContent = this.roomCode || "----";
+
+    if (connBadge) {
+      if (!available) {
+        connBadge.textContent = "オフライン";
+        connBadge.className = "online-conn-badge is-offline";
+      } else if (this.state === "playing") {
+        connBadge.textContent = "接続中（対局中）";
+        connBadge.className = "online-conn-badge is-connected";
+      } else if (this.state === "waiting") {
+        connBadge.textContent = "接続待機中…";
+        connBadge.className = "online-conn-badge is-waiting";
+      } else if (this.state === "creating" || this.state === "connecting") {
+        connBadge.textContent = "接続処理中…";
+        connBadge.className = "online-conn-badge is-waiting";
+      } else {
+        connBadge.textContent = "未接続";
+        connBadge.className = "online-conn-badge is-idle";
+      }
+    }
+
+    this.updateTurnUI();
+    this.syncRematchUI();
+  }
+};
+
 /* -------------------- TAB 1: 実戦コントローラ -------------------- */
 const PlayApp = {
   board: Othello.createInitialBoard(),
   turn: BLACK,
   humanColor: BLACK,
   cpuLevel: 2,
+  playMode: "free", // "free" | "step3" | "online"
+  step3BlockId: "block-1",
+  freeAssistOptions: {
+    book: false,
+    aiRef: false,
+    liberty: false,
+    mobility: true,
+    danger: false
+  },
   history: [],
+  historyIdx: 0,
   lastMove: null,
   hintCoord: null,
   gameOver: false,
@@ -1693,6 +2447,42 @@ const PlayApp = {
   init() {
     initBoardLabels("play-col-labels", "play-row-labels");
 
+    this.populateStep3BlockSelector();
+
+    const btnFree = document.getElementById("btn-play-free");
+    const btnStep3 = document.getElementById("btn-play-step3");
+    const btnOnline = document.getElementById("btn-play-online");
+    if (btnFree) {
+      btnFree.addEventListener("click", () => {
+        if (this.playMode !== "free") {
+          this.setPlayMode("free", { shouldReset: true });
+        }
+      });
+    }
+    if (btnStep3) {
+      btnStep3.addEventListener("click", () => {
+        if (this.playMode !== "step3") {
+          this.setPlayMode("step3", { blockId: this.step3BlockId, shouldReset: true });
+        }
+      });
+    }
+    if (btnOnline) {
+      btnOnline.addEventListener("click", () => {
+        if (this.playMode !== "online") {
+          this.setPlayMode("online", { shouldReset: true });
+        }
+      });
+    }
+
+    const blockSelect = document.getElementById("step3-block-select");
+    if (blockSelect) {
+      blockSelect.addEventListener("change", e => {
+        const nextBlockId = e.target.value;
+        if (!nextBlockId) return;
+        this.setPlayMode("step3", { blockId: nextBlockId, shouldReset: true });
+      });
+    }
+
     document.getElementById("cpu-level").addEventListener("change", e => {
       this.cpuLevel = Number(e.target.value);
     });
@@ -1701,8 +2491,12 @@ const PlayApp = {
       this.reset();
     });
     document.getElementById("btn-reset").addEventListener("click", () => this.reset());
-    document.getElementById("btn-undo").addEventListener("click", () => this.undo());
     document.getElementById("btn-hint").addEventListener("click", () => this.showHint());
+
+    const prevBtn = document.getElementById("btn-play-prev");
+    const nextBtn = document.getElementById("btn-play-next");
+    if (prevBtn) prevBtn.addEventListener("click", () => this.stepBack());
+    if (nextBtn) nextBtn.addEventListener("click", () => this.stepForward());
 
     const dismissBtn = document.getElementById("btn-dismiss-goal");
     if (dismissBtn) {
@@ -1710,10 +2504,351 @@ const PlayApp = {
     }
 
     ["opt-book", "opt-ai-ref", "opt-liberty", "opt-mobility", "opt-danger"].forEach(id => {
-      document.getElementById(id).addEventListener("change", () => this.render());
+      document.getElementById(id).addEventListener("change", () => {
+        if (this.playMode === "free") {
+          this.saveFreeAssistOptions();
+        }
+        this.render();
+      });
     });
 
+    this.applyFreeAssistOptions();
+    this.syncModeUI();
     this.reset();
+  },
+
+  getReadyBlocks() {
+    if (!STEP2_CURRICULUM || !Array.isArray(STEP2_CURRICULUM.blocks)) return [];
+    return STEP2_CURRICULUM.blocks.filter(b => b.status === "ready");
+  },
+
+  getStep3Block(blockId = null) {
+    const ready = this.getReadyBlocks();
+    if (ready.length === 0) return null;
+    const targetId = blockId || this.step3BlockId;
+    return ready.find(b => b.id === targetId) || ready[0];
+  },
+
+  resolveBlockIdFromConfig(config, explicitBlockId = null) {
+    const ready = this.getReadyBlocks();
+    if (ready.length === 0) return explicitBlockId || "block-1";
+    if (explicitBlockId && ready.some(b => b.id === explicitBlockId)) {
+      return explicitBlockId;
+    }
+    if (config && typeof config === "object") {
+      if (typeof config.blockId === "string" && ready.some(b => b.id === config.blockId)) {
+        return config.blockId;
+      }
+      const matched = ready.find(b =>
+        b.cpuPractice === config ||
+        (b.cpuPractice && config.bannerText && b.cpuPractice.bannerText === config.bannerText)
+      );
+      if (matched) return matched.id;
+    }
+    return ready[0].id;
+  },
+
+  populateStep3BlockSelector() {
+    const select = document.getElementById("step3-block-select");
+    if (!select) return;
+    const ready = this.getReadyBlocks();
+    select.innerHTML = "";
+    ready.forEach(block => {
+      const opt = document.createElement("option");
+      opt.value = block.id;
+      opt.textContent = `ブロック${block.number}：${block.title}`;
+      select.appendChild(opt);
+    });
+    if (ready.length > 0 && !ready.some(b => b.id === this.step3BlockId)) {
+      this.step3BlockId = ready[0].id;
+    }
+    select.value = this.step3BlockId;
+  },
+
+  getCpuDisplayName() {
+    if (this.playMode === "step3") {
+      const profile = OthelloAI.getStep3CpuProfile(this.step3BlockId);
+      return profile.name;
+    }
+    return "CPU";
+  },
+
+  saveFreeAssistOptions() {
+    const optBook = document.getElementById("opt-book");
+    const optAiRef = document.getElementById("opt-ai-ref");
+    const optLib = document.getElementById("opt-liberty");
+    const optMob = document.getElementById("opt-mobility");
+    const optDanger = document.getElementById("opt-danger");
+    this.freeAssistOptions = {
+      book: Boolean(optBook && optBook.checked),
+      aiRef: Boolean(optAiRef && optAiRef.checked),
+      liberty: Boolean(optLib && optLib.checked),
+      mobility: Boolean(optMob && optMob.checked),
+      danger: Boolean(optDanger && optDanger.checked)
+    };
+  },
+
+  applyAssistOptions(opts) {
+    const optBook = document.getElementById("opt-book");
+    const optAiRef = document.getElementById("opt-ai-ref");
+    const optLib = document.getElementById("opt-liberty");
+    const optMob = document.getElementById("opt-mobility");
+    const optDanger = document.getElementById("opt-danger");
+    if (optBook) optBook.checked = Boolean(opts.book);
+    if (optAiRef) optAiRef.checked = Boolean(opts.aiRef);
+    if (optLib) optLib.checked = Boolean(opts.liberty);
+    if (optMob) optMob.checked = Boolean(opts.mobility);
+    if (optDanger) optDanger.checked = Boolean(opts.danger);
+  },
+
+  applyFreeAssistOptions() {
+    this.applyAssistOptions(this.freeAssistOptions);
+  },
+
+  applyStep3AssistOptions(block, overrideConfig = null) {
+    const cfg = overrideConfig || (block && block.cpuPractice) || {};
+    this.applyAssistOptions({
+      book: false,
+      aiRef: false,
+      liberty: Boolean(cfg.showLiberty),
+      mobility: typeof cfg.showMobility === "boolean" ? cfg.showMobility : true,
+      danger: Boolean(cfg.showDanger)
+    });
+  },
+
+  syncModeUI() {
+    const isFree = this.playMode === "free";
+    const isStep3 = this.playMode === "step3";
+    const isOnline = this.playMode === "online";
+
+    const btnFree = document.getElementById("btn-play-free");
+    const btnStep3 = document.getElementById("btn-play-step3");
+    const btnOnline = document.getElementById("btn-play-online");
+    if (btnFree) {
+      btnFree.classList.toggle("active", isFree);
+      btnFree.setAttribute("aria-selected", isFree ? "true" : "false");
+    }
+    if (btnStep3) {
+      btnStep3.classList.toggle("active", isStep3);
+      btnStep3.setAttribute("aria-selected", isStep3 ? "true" : "false");
+    }
+    if (btnOnline) {
+      btnOnline.classList.toggle("active", isOnline);
+      btnOnline.setAttribute("aria-selected", isOnline ? "true" : "false");
+    }
+
+    // 従来の単一目標バナーは非表示
+    this.hideGoalBanner();
+
+    const step3Panel = document.getElementById("play-step3-panel");
+    const onlinePanel = document.getElementById("play-online-panel");
+    const cpuSettingsCard = document.getElementById("play-cpu-settings-card");
+    const onlineActionsCard = document.getElementById("play-online-actions-card");
+    const assistCard = document.getElementById("play-assist-card");
+    const historyBar = document.getElementById("play-history-bar");
+    const playLegend = document.getElementById("play-legend");
+    const onlineLegend = document.getElementById("play-online-legend");
+    const cpuLevelSelect = document.getElementById("cpu-level");
+    const cpuCard = document.getElementById("step3-cpu-card");
+
+    if (step3Panel) step3Panel.style.display = isStep3 ? "flex" : "none";
+    if (onlinePanel) onlinePanel.style.display = isOnline ? "flex" : "none";
+    if (cpuSettingsCard) cpuSettingsCard.style.display = isOnline ? "none" : "block";
+    if (assistCard) assistCard.style.display = isOnline ? "none" : "block";
+    if (historyBar) historyBar.style.display = isOnline ? "none" : "flex";
+    if (playLegend) playLegend.style.display = isOnline ? "none" : "flex";
+    if (onlineLegend) onlineLegend.style.display = isOnline ? "flex" : "none";
+
+    if (onlineActionsCard) {
+      const showOnlineActions = isOnline && typeof OnlineMatch !== "undefined" && OnlineMatch.isPlaying();
+      onlineActionsCard.style.display = showOnlineActions ? "block" : "none";
+    }
+
+    if (cpuLevelSelect) cpuLevelSelect.style.display = isFree ? "" : "none";
+    if (cpuCard) cpuCard.style.display = isStep3 ? "block" : "none";
+
+    if (isStep3) {
+      const block = this.getStep3Block();
+      const activeId = block ? block.id : this.step3BlockId;
+      const profile = OthelloAI.getStep3CpuProfile(activeId);
+
+      const headingEl = document.getElementById("step3-block-heading");
+      const goalEl = document.getElementById("step3-goal-text");
+      const selectEl = document.getElementById("step3-block-select");
+      const cpuNameEl = document.getElementById("step3-cpu-name");
+      const cpuDescEl = document.getElementById("step3-cpu-desc");
+
+      if (headingEl && block) {
+        headingEl.textContent = `ブロック${block.number} 練習試合：${block.title}`;
+      }
+      if (goalEl) {
+        const fallbackGoal = block && block.cpuPractice && block.cpuPractice.bannerText
+          ? block.cpuPractice.bannerText.replace(/^ブロック\d+目標：/, "")
+          : "";
+        goalEl.textContent = profile.goalText || fallbackGoal;
+      }
+      if (selectEl && block) {
+        selectEl.value = block.id;
+      }
+      if (cpuNameEl) cpuNameEl.textContent = profile.name;
+      if (cpuDescEl) cpuDescEl.textContent = profile.description;
+    }
+
+    if (isOnline && typeof OnlineMatch !== "undefined") {
+      OnlineMatch.syncUI();
+    }
+
+    updateDrawerActiveState();
+  },
+
+  setPlayMode(mode, options = {}) {
+    const nextMode = (mode === "step3" || mode === "online") ? mode : "free";
+    if (this.playMode === "free" && nextMode !== "free") {
+      this.saveFreeAssistOptions();
+    }
+    if (this.playMode === "online" && nextMode !== "online" && typeof OnlineMatch !== "undefined") {
+      if (OnlineMatch.state !== "idle") {
+        OnlineMatch.disconnect(true, false);
+      }
+    }
+
+    this.playMode = nextMode;
+
+    if (nextMode === "step3") {
+      const resolvedId = this.resolveBlockIdFromConfig(options.config, options.blockId || this.step3BlockId);
+      this.step3BlockId = resolvedId;
+      const block = this.getStep3Block(resolvedId);
+      this.applyStep3AssistOptions(block, options.config || null);
+    } else if (nextMode === "free") {
+      this.applyFreeAssistOptions();
+    }
+
+    // オンライン対戦からCPU対戦に戻ったときは手番セレクトの選択値へ復元
+    if (nextMode !== "online") {
+      const humanSelect = document.getElementById("human-color");
+      if (humanSelect) this.humanColor = Number(humanSelect.value) === WHITE ? WHITE : BLACK;
+    }
+
+    this.syncModeUI();
+    if (nextMode === "online") {
+      if (typeof OnlineMatch !== "undefined") {
+        OnlineMatch.refreshAvailability();
+      }
+      if (options.shouldReset !== false) {
+        this.resetOnlineBoardState();
+      } else {
+        this.render();
+      }
+    } else if (options.shouldReset !== false) {
+      this.reset();
+    } else {
+      this.render();
+    }
+  },
+
+  // ホーム画面・ドロワーメニューから「フリー対戦」を開いたとき
+  openFreeMode() {
+    if (this.playMode !== "free") {
+      this.setPlayMode("free", { shouldReset: true });
+    } else {
+      this.syncModeUI();
+      this.render();
+    }
+  },
+
+  // ホーム画面・ドロワーメニューから「練習試合（STEP 3）」を開いたとき
+  openStep3Mode() {
+    if (this.playMode !== "step3") {
+      this.setPlayMode("step3", { blockId: this.step3BlockId, shouldReset: true });
+    } else {
+      this.syncModeUI();
+      this.render();
+    }
+  },
+
+  // ホーム画面・ドロワーメニューから「友達と対戦（オンライン）」を開いたとき
+  openOnlineMode() {
+    if (this.playMode !== "online") {
+      this.setPlayMode("online", { shouldReset: true });
+    } else {
+      this.syncModeUI();
+      if (typeof OnlineMatch !== "undefined") OnlineMatch.refreshAvailability();
+      this.render();
+    }
+  },
+
+  createSnapshot(statusText, statusType = "") {
+    return {
+      board: Othello.cloneBoard(this.board),
+      turn: this.turn,
+      lastMove: this.lastMove ? [...this.lastMove] : null,
+      gameOver: this.gameOver,
+      statusText,
+      statusType
+    };
+  },
+
+  pushHistory(statusText, statusType = "") {
+    if (this.historyIdx < this.history.length - 1) {
+      this.history = this.history.slice(0, this.historyIdx + 1);
+    }
+    this.history.push(this.createSnapshot(statusText, statusType));
+    this.historyIdx = this.history.length - 1;
+  },
+
+  findPrevHumanIndex() {
+    for (let i = this.historyIdx - 1; i >= 0; i--) {
+      const snap = this.history[i];
+      if (!snap.gameOver && snap.turn === this.humanColor) {
+        return i;
+      }
+    }
+    return -1;
+  },
+
+  findNextStopIndex() {
+    for (let i = this.historyIdx + 1; i < this.history.length; i++) {
+      const snap = this.history[i];
+      if (snap.gameOver || snap.turn === this.humanColor) {
+        return i;
+      }
+    }
+    return -1;
+  },
+
+  restoreSnapshot(idx, overrideMsg = null, overrideType = null) {
+    if (this.playMode === "online") return;
+    const snap = this.history[idx];
+    if (!snap) return;
+    this.clearTimer();
+    this.historyIdx = idx;
+    this.board = Othello.cloneBoard(snap.board);
+    this.turn = snap.turn;
+    this.lastMove = snap.lastMove ? [...snap.lastMove] : null;
+    this.gameOver = snap.gameOver;
+    this.hintCoord = null;
+    this.setStatus(
+      overrideMsg !== null ? overrideMsg : snap.statusText,
+      overrideType !== null ? overrideType : snap.statusType
+    );
+    this.render();
+  },
+
+  stepBack() {
+    if (this.playMode === "online") return;
+    const targetIdx = this.findPrevHumanIndex();
+    if (targetIdx < 0) return;
+    this.restoreSnapshot(targetIdx, "1手戻しました。あなたの番です。", "");
+  },
+
+  stepForward() {
+    if (this.playMode === "online") return;
+    const targetIdx = this.findNextStopIndex();
+    if (targetIdx < 0) return;
+    const snap = this.history[targetIdx];
+    const msg = snap.gameOver ? snap.statusText : "1手進めました。あなたの番です。";
+    const type = snap.gameOver ? snap.statusType : "";
+    this.restoreSnapshot(targetIdx, msg, type);
   },
 
   showGoalBanner(text) {
@@ -1729,24 +2864,14 @@ const PlayApp = {
     if (banner) banner.style.display = "none";
   },
 
-  // 授業タブの「CPUと対戦」ボタンから呼び出す
-  startPracticeSession(config) {
-    const level = (config && config.level) ? config.level : 2;
-    this.cpuLevel = level;
-    const lvSelect = document.getElementById("cpu-level");
-    if (lvSelect) lvSelect.value = String(level);
-
-    const optLib = document.getElementById("opt-liberty");
-    const optMob = document.getElementById("opt-mobility");
-    const optDanger = document.getElementById("opt-danger");
-    if (optLib && config && typeof config.showLiberty === "boolean") optLib.checked = config.showLiberty;
-    if (optMob && config && typeof config.showMobility === "boolean") optMob.checked = config.showMobility;
-    if (optDanger && config && typeof config.showDanger === "boolean") optDanger.checked = config.showDanger;
-
-    if (config && config.bannerText) {
-      this.showGoalBanner(config.bannerText);
-    }
-
+  // 授業タブ・演習問題終了後の「STEP 3：CPUと対戦して試す」ボタンから呼び出す
+  startPracticeSession(config, blockId = null) {
+    const resolvedBlockId = this.resolveBlockIdFromConfig(config, blockId);
+    this.setPlayMode("step3", {
+      blockId: resolvedBlockId,
+      config: config || null,
+      shouldReset: false
+    });
     switchTab("play");
     this.reset();
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -1759,24 +2884,84 @@ const PlayApp = {
     }
   },
 
-  reset() {
+  // オンライン待機・切断時の盤面初期化
+  resetOnlineBoardState(customMsg = null, msgType = "") {
     this.clearTimer();
     this.board = Othello.createInitialBoard();
     this.turn = BLACK;
     this.history = [];
+    this.historyIdx = 0;
     this.lastMove = null;
     this.hintCoord = null;
     this.gameOver = false;
     this.resultRecorded = false;
 
-    document.getElementById("label-black").textContent = this.humanColor === BLACK ? "黒（あなた）" : "黒（CPU）";
-    document.getElementById("label-white").textContent = this.humanColor === WHITE ? "白（あなた）" : "白（CPU）";
+    if (customMsg !== null) {
+      this.setStatus(customMsg, msgType);
+    } else if (typeof OnlineMatch !== "undefined" && !OnlineMatch.isAvailable()) {
+      this.setStatus("オンライン接続時（GitHub Pages等）に利用できます。", "warn");
+    } else {
+      this.setStatus("「部屋を作る」か、友達のパーティコードを入力して「参加する」を押してください。", "");
+    }
+    this.render();
+  },
+
+  // オンライン対局開始（初回／再戦共通）
+  startOnlineMatch(myColor, isRematch = false) {
+    this.clearTimer();
+    this.board = Othello.createInitialBoard();
+    this.turn = BLACK;
+    this.humanColor = myColor === WHITE ? WHITE : BLACK;
+    this.history = [];
+    this.historyIdx = 0;
+    this.lastMove = null;
+    this.hintCoord = null;
+    this.gameOver = false;
+    this.resultRecorded = false;
+
+    this.syncModeUI();
+    const colorText = this.humanColor === BLACK ? "黒（先手）" : "白（後手）";
+    const prefix = isRematch ? "先後交代で再戦スタート！" : "友達と接続しました！";
+    const turnNote = this.turn === this.humanColor
+      ? "あなたの手番です。盤面の合法手をタップしてください。"
+      : "相手（黒）の手番を待っています…";
+    this.setStatus(`${prefix} あなたは ${colorText} です。${turnNote}`, "ok");
+    this.render();
+  },
+
+  reset() {
+    if (this.playMode === "online") {
+      this.resetOnlineBoardState();
+      return;
+    }
+
+    this.clearTimer();
+    this.board = Othello.createInitialBoard();
+    this.turn = BLACK;
+    this.history = [];
+    this.historyIdx = 0;
+    this.lastMove = null;
+    this.hintCoord = null;
+    this.gameOver = false;
+    this.resultRecorded = false;
+
+    const cpuName = this.getCpuDisplayName();
+    document.getElementById("label-black").textContent = this.humanColor === BLACK ? "黒（あなた）" : `黒（${cpuName}）`;
+    document.getElementById("label-white").textContent = this.humanColor === WHITE ? "白（あなた）" : `白（${cpuName}）`;
 
     if (this.turn === this.humanColor) {
-      this.setStatus("あなたの番です。盤面の合法手をクリックしてください。");
+      const initMsg = this.playMode === "step3"
+        ? `練習試合スタート（対戦相手：${cpuName}）。あなたの番です。`
+        : "あなたの番です。盤面の合法手をクリックしてください。";
+      this.history = [this.createSnapshot(initMsg, "")];
+      this.historyIdx = 0;
+      this.setStatus(initMsg);
       this.render();
     } else {
-      this.setStatus("CPU（黒）が考えています…");
+      const initMsg = `${cpuName}（黒）が考えています…`;
+      this.history = [this.createSnapshot(initMsg, "")];
+      this.historyIdx = 0;
+      this.setStatus(initMsg);
       this.render();
       this.scheduleCpu();
     }
@@ -1789,17 +2974,88 @@ const PlayApp = {
   },
 
   handleHumanMove(move) {
+    if (this.playMode === "online") {
+      if (this.gameOver || typeof OnlineMatch === "undefined" || !OnlineMatch.isPlaying()) return;
+      if (this.turn !== this.humanColor) return;
+      const sent = OnlineMatch.sendMove(move.r, move.c);
+      if (!sent) {
+        this.setStatus("送信に失敗しました。接続状態を確認してください。", "ng");
+        return;
+      }
+      this.applyOnlineMove(move.r, move.c, true);
+      return;
+    }
+
     if (this.gameOver || this.turn !== this.humanColor) return;
-    this.history.push({
-      board: Othello.cloneBoard(this.board),
-      turn: this.turn,
-      lastMove: this.lastMove ? [...this.lastMove] : null
-    });
+    // 戻した状態から新しい手を打った場合は、それより先の「進む」履歴を破棄する
+    if (this.historyIdx < this.history.length - 1) {
+      this.history = this.history.slice(0, this.historyIdx + 1);
+    }
     this.executeMove(move);
+  },
+
+  applyOnlineMove(r, c, isLocal) {
+    if (this.playMode !== "online" || this.gameOver) return;
+    const mover = this.turn;
+    const expectedMover = isLocal ? this.humanColor : Othello.opponent(this.humanColor);
+    if (mover !== expectedMover) return;
+
+    const flips = Othello.getFlips(this.board, r, c, mover);
+    if (flips.length === 0) return;
+
+    this.hintCoord = null;
+    SoundManager.playPlace();
+    this.board = Othello.applyMove(this.board, r, c, mover, flips);
+    this.lastMove = [r, c];
+
+    const nextPlayer = Othello.opponent(mover);
+    const nextMoves = Othello.getValidMoves(this.board, nextPlayer);
+    const curMoves = Othello.getValidMoves(this.board, mover);
+    const coord = Othello.coordLabel(r, c);
+    const moverName = mover === this.humanColor ? "あなた" : "相手";
+
+    if (nextMoves.length > 0) {
+      this.turn = nextPlayer;
+      const turnNote = this.turn === this.humanColor
+        ? "あなたの手番です。"
+        : "相手の手番を待っています…";
+      this.setStatus(`${moverName}が ${coord} に打ちました。${turnNote}`, "");
+      this.render();
+    } else if (curMoves.length > 0) {
+      const passedName = nextPlayer === this.humanColor ? "あなた" : "相手";
+      this.turn = mover;
+      const contNote = this.turn === this.humanColor
+        ? "引き続きあなたの手番です。"
+        : "引き続き相手の手番です…";
+      this.setStatus(`${passedName}は打てる場所がないためパス！${contNote}`, "warn");
+      this.render();
+    } else {
+      this.gameOver = true;
+      const { black, white } = Othello.countDiscs(this.board);
+      const myCount = this.humanColor === BLACK ? black : white;
+      const oppCount = this.humanColor === BLACK ? white : black;
+      let msg = `終局！ 黒 ${black} − 白 ${white}：`;
+      let type = "";
+      if (myCount > oppCount) {
+        msg += "あなたの勝ちです！";
+        type = "ok";
+      } else if (myCount < oppCount) {
+        msg += "相手の勝ちです。";
+        type = "ng";
+      } else {
+        msg += "引き分けです！";
+        type = "warn";
+      }
+      // オンライン対戦の勝敗はCPU戦績（Lv1〜Lv3）には混ぜない
+      this.setStatus(msg, type);
+      if (typeof OnlineMatch !== "undefined") OnlineMatch.onGameOver();
+      this.render();
+    }
   },
 
   executeMove(move) {
     const mover = this.turn;
+    const cpuName = this.getCpuDisplayName();
     this.hintCoord = null;
     SoundManager.playPlace();
     this.board = Othello.applyMove(this.board, move.r, move.c, mover, move.flips);
@@ -1809,26 +3065,34 @@ const PlayApp = {
     const nextMoves = Othello.getValidMoves(this.board, nextPlayer);
     const curMoves = Othello.getValidMoves(this.board, mover);
     const coord = Othello.coordLabel(move.r, move.c);
-    const moverName = mover === this.humanColor ? "あなた" : "CPU";
+    const moverName = mover === this.humanColor ? "あなた" : cpuName;
 
     if (nextMoves.length > 0) {
       this.turn = nextPlayer;
       if (this.turn === this.humanColor) {
-        this.setStatus(`${moverName}が ${coord} に打ちました。あなたの番です。`);
+        const msg = `${moverName}が ${coord} に打ちました。あなたの番です。`;
+        this.pushHistory(msg, "");
+        this.setStatus(msg);
         this.render();
       } else {
-        this.setStatus(`${moverName}が ${coord} に打ちました。CPUが考えています…`);
+        const msg = `${moverName}が ${coord} に打ちました。${cpuName}が考えています…`;
+        this.pushHistory(msg, "");
+        this.setStatus(msg);
         this.render();
         this.scheduleCpu();
       }
     } else if (curMoves.length > 0) {
-      const passedName = nextPlayer === this.humanColor ? "あなた" : "CPU";
+      const passedName = nextPlayer === this.humanColor ? "あなた" : cpuName;
       this.turn = mover;
       if (this.turn === this.humanColor) {
-        this.setStatus(`${passedName}は打てる場所がないためパス！引き続きあなたの番です。`, "warn");
+        const msg = `${passedName}は打てる場所がないためパス！引き続きあなたの番です。`;
+        this.pushHistory(msg, "warn");
+        this.setStatus(msg, "warn");
         this.render();
       } else {
-        this.setStatus(`${passedName}は打てる場所がないためパス！CPUの連続手番です…`, "warn");
+        const msg = `${passedName}は打てる場所がないためパス！${cpuName}の連続手番です…`;
+        this.pushHistory(msg, "warn");
+        this.setStatus(msg, "warn");
         this.render();
         this.scheduleCpu();
       }
@@ -1845,7 +3109,7 @@ const PlayApp = {
         type = "ok";
         outcome = "win";
       } else if (myCount < cpuCount) {
-        msg += "CPUの勝ちです。待ったやリセットで再挑戦できます。";
+        msg += `${cpuName}の勝ちです。←で戻すかリセットで再挑戦できます。`;
         type = "ng";
         outcome = "loss";
       } else {
@@ -1854,11 +3118,13 @@ const PlayApp = {
         outcome = "draw";
       }
 
-      if (!this.resultRecorded) {
+      // 戦績記録はフリー対戦（Lv1〜Lv3）のみ記録し、練習試合は混ぜない
+      if (!this.resultRecorded && this.playMode === "free") {
         this.resultRecorded = true;
         RecordsApp.recordGameResult(this.cpuLevel, outcome);
       }
 
+      this.pushHistory(msg, type);
       this.setStatus(msg, type);
       this.render();
     }
@@ -1868,26 +3134,16 @@ const PlayApp = {
     this.clearTimer();
     this.cpuTimer = setTimeout(() => {
       this.cpuTimer = null;
-      if (this.gameOver || this.turn === this.humanColor) return;
-      const move = OthelloAI.chooseMove(this.board, this.turn, this.cpuLevel);
+      if (this.playMode === "online" || this.gameOver || this.turn === this.humanColor) return;
+      const move = this.playMode === "step3"
+        ? OthelloAI.chooseStep3Move(this.board, this.turn, this.step3BlockId)
+        : OthelloAI.chooseMove(this.board, this.turn, this.cpuLevel);
       if (move) this.executeMove(move);
     }, 380);
   },
 
-  undo() {
-    if (this.history.length === 0) return;
-    this.clearTimer();
-    const prev = this.history.pop();
-    this.board = prev.board;
-    this.turn = prev.turn;
-    this.lastMove = prev.lastMove;
-    this.hintCoord = null;
-    this.gameOver = false;
-    this.setStatus("1手戻しました（待った）。あなたの番です。");
-    this.render();
-  },
-
   showHint() {
+    if (this.playMode === "online") return;
     if (this.gameOver || this.turn !== this.humanColor) return;
     const hint = OthelloAI.getHint(this.board, this.humanColor);
     if (!hint) return;
@@ -1898,11 +3154,8 @@ const PlayApp = {
   },
 
   render() {
-    const showBook = document.getElementById("opt-book").checked;
-    const showAiRef = document.getElementById("opt-ai-ref").checked;
-    const showLib = document.getElementById("opt-liberty").checked;
-    const showMob = document.getElementById("opt-mobility").checked;
-    const showDanger = document.getElementById("opt-danger").checked;
+    const isOnline = this.playMode === "online";
+    const isOnlinePlaying = isOnline && typeof OnlineMatch !== "undefined" && OnlineMatch.isPlaying();
 
     const { black, white } = Othello.countDiscs(this.board);
     const blackMoves = Othello.getValidMoves(this.board, BLACK);
@@ -1910,9 +3163,66 @@ const PlayApp = {
 
     document.getElementById("score-black").textContent = black;
     document.getElementById("score-white").textContent = white;
+
+    const labelBlack = document.getElementById("label-black");
+    const labelWhite = document.getElementById("label-white");
+    if (isOnline) {
+      if (isOnlinePlaying) {
+        if (labelBlack) labelBlack.textContent = this.humanColor === BLACK ? "黒（あなた）" : "黒（友達）";
+        if (labelWhite) labelWhite.textContent = this.humanColor === WHITE ? "白（あなた）" : "白（友達）";
+      } else {
+        if (labelBlack) labelBlack.textContent = "黒（ホスト）";
+        if (labelWhite) labelWhite.textContent = "白（ゲスト）";
+      }
+    }
+
+    const bookBox = document.getElementById("play-book-box");
+    const mobBox = document.getElementById("play-mobility-box");
+
+    // オンライン対戦時は公平性ルールにより「合法手ドット」以外はすべて非表示・無効化
+    if (isOnline) {
+      if (bookBox) bookBox.style.display = "none";
+      if (mobBox) mobBox.style.display = "none";
+
+      document.getElementById("box-black").classList.toggle("active-turn", isOnlinePlaying && !this.gameOver && this.turn === BLACK);
+      document.getElementById("box-white").classList.toggle("active-turn", isOnlinePlaying && !this.gameOver && this.turn === WHITE);
+      document.getElementById("play-turn-label").textContent = !isOnlinePlaying
+        ? "未接続"
+        : (this.gameOver ? "終局" : (this.turn === this.humanColor ? "あなたの手番" : "相手の手番"));
+
+      if (typeof OnlineMatch !== "undefined") {
+        OnlineMatch.updateTurnUI();
+      }
+
+      const canPlay = isOnlinePlaying && !this.gameOver && this.turn === this.humanColor;
+      const activeMoves = canPlay ? (this.turn === BLACK ? blackMoves : whiteMoves) : [];
+
+      renderBoardElement("play-board", this.board, {
+        moves: activeMoves,
+        showLiberty: false,
+        showDanger: false,
+        showBook: false,
+        bookEval: null,
+        showAiRef: false,
+        aiRefMap: null,
+        lastMove: this.lastMove,
+        hintCoord: null,
+        onCellClick: canPlay ? (m => this.handleHumanMove(m)) : null
+      });
+      return;
+    }
+
+    if (bookBox) bookBox.style.display = "flex";
+
+    const showBook = document.getElementById("opt-book").checked;
+    const showAiRef = document.getElementById("opt-ai-ref").checked;
+    const showLib = document.getElementById("opt-liberty").checked;
+    const showMob = document.getElementById("opt-mobility").checked;
+    const showDanger = document.getElementById("opt-danger").checked;
+
     document.getElementById("mob-black").textContent = blackMoves.length;
     document.getElementById("mob-white").textContent = whiteMoves.length;
-    document.getElementById("play-mobility-box").style.display = showMob ? "flex" : "none";
+    if (mobBox) mobBox.style.display = showMob ? "flex" : "none";
 
     document.getElementById("box-black").classList.toggle("active-turn", !this.gameOver && this.turn === BLACK);
     document.getElementById("box-white").classList.toggle("active-turn", !this.gameOver && this.turn === WHITE);
@@ -1920,14 +3230,17 @@ const PlayApp = {
       ? "終局"
       : (this.turn === BLACK ? "黒番" : "白番");
 
-    document.getElementById("btn-undo").disabled = this.history.length === 0;
+    const prevBtn = document.getElementById("btn-play-prev");
+    const nextBtn = document.getElementById("btn-play-next");
+    if (prevBtn) prevBtn.disabled = this.findPrevHumanIndex() < 0;
+    if (nextBtn) nextBtn.disabled = this.findNextStopIndex() < 0;
+
     document.getElementById("btn-hint").disabled = this.gameOver || this.turn !== this.humanColor;
 
     const isHumanTurn = !this.gameOver && this.turn === this.humanColor;
     const activeMoves = isHumanTurn ? (this.turn === BLACK ? blackMoves : whiteMoves) : [];
 
     // Book評価値の照合
-    const bookBox = document.getElementById("play-book-box");
     const bookText = document.getElementById("play-book-text");
     let bookEval = null;
 
@@ -1992,6 +3305,10 @@ const LessonApp = {
   unitBoard: null,
   unitTurn: BLACK,
   unitLastMove: null,
+  unitHistory: [],
+  unitHistoryIdx: 0,
+  unitGoodMark: null,
+  unitBadMark: null,
 
   // 演習問題の回答状態
   practiceBoard: null,
@@ -2121,6 +3438,11 @@ const LessonApp = {
     document.getElementById("btn-unit-complete").addEventListener("click", () => this.toggleCurrentUnitComplete());
     document.getElementById("btn-unit-board-reset").addEventListener("click", () => this.resetUnitBoard());
 
+    const unitPrevBtn = document.getElementById("btn-unit-prev");
+    const unitNextBtn = document.getElementById("btn-unit-next");
+    if (unitPrevBtn) unitPrevBtn.addEventListener("click", () => this.stepUnitBack());
+    if (unitNextBtn) unitNextBtn.addEventListener("click", () => this.stepUnitForward());
+
     // 演習画面
     document.getElementById("btn-practice-back").addEventListener("click", () => this.showOverview());
     document.getElementById("btn-practice-check").addEventListener("click", () => this.checkPracticeCoordInput());
@@ -2142,12 +3464,12 @@ const LessonApp = {
       if (this.activePracticeIdx + 1 < total) {
         this.loadPracticeQuestion(this.activePracticeIdx + 1, true);
       } else if (block && block.cpuPractice) {
-        PlayApp.startPracticeSession(block.cpuPractice);
+        PlayApp.startPracticeSession(block.cpuPractice, block.id);
       }
     });
     document.getElementById("btn-practice-to-cpu").addEventListener("click", () => {
       const block = this.getBlock(this.activeBlockId);
-      if (block && block.cpuPractice) PlayApp.startPracticeSession(block.cpuPractice);
+      if (block && block.cpuPractice) PlayApp.startPracticeSession(block.cpuPractice, block.id);
     });
 
     // 問題タブ内の切替（Step 2 実践問題 ／ Step 1 次の一手ドリル）
@@ -2404,7 +3726,7 @@ const LessonApp = {
             ctaBtn.type = "button";
             ctaBtn.className = "btn btn-primary btn-cta";
             ctaBtn.textContent = block.cpuPractice.buttonLabel;
-            ctaBtn.addEventListener("click", () => PlayApp.startPracticeSession(block.cpuPractice));
+            ctaBtn.addEventListener("click", () => PlayApp.startPracticeSession(block.cpuPractice, block.id));
 
             cta.appendChild(ctaText);
             cta.appendChild(ctaBtn);
@@ -2435,6 +3757,97 @@ const LessonApp = {
   getCurrentUnit() {
     const block = this.getBlock(this.activeBlockId);
     return block && block.units[this.activeUnitIdx] ? block.units[this.activeUnitIdx] : null;
+  },
+
+  // スライドデータから「初期局面での正解手・推奨手」を抽出（空きマスかつ合法手のみ）
+  getSlideAnswerSet(card, board, turn) {
+    if (!card || !board || (turn !== BLACK && turn !== WHITE)) return null;
+    const rawList = [];
+    if (card.highlights && Array.isArray(card.highlights.good)) {
+      rawList.push(...card.highlights.good);
+    }
+    if (Array.isArray(card.goodMoves)) {
+      rawList.push(...card.goodMoves);
+    }
+    if (Array.isArray(card.bestMoves)) {
+      rawList.push(...card.bestMoves);
+    }
+    if (card.correct) {
+      if (Array.isArray(card.correct)) rawList.push(...card.correct);
+      else rawList.push(card.correct);
+    }
+    if (rawList.length === 0) return null;
+
+    const set = new Set();
+    for (const item of rawList) {
+      const coord = Othello.parseCoord(item);
+      if (!coord) continue;
+      const [r, c] = coord;
+      if (board[r][c] !== EMPTY) continue;
+      if (Othello.getFlips(board, r, c, turn).length > 0) {
+        set.add(`${r},${c}`);
+      }
+    }
+    return set.size > 0 ? set : null;
+  },
+
+  // 授業盤面で開放度を表示すべきか（デフォルトOFF、開放度に関する授業のみON）
+  shouldShowUnitLiberty(unit, card) {
+    if (card && typeof card.showLiberty === "boolean") return card.showLiberty;
+    const unitTitle = unit && typeof unit.title === "string" ? unit.title : "";
+    const cardHeading = card && typeof card.heading === "string" ? card.heading : "";
+    return unitTitle.includes("開放度") || cardHeading.includes("開放度");
+  },
+
+  createUnitSnapshot(feedbackText, feedbackType = "") {
+    return {
+      board: Othello.cloneBoard(this.unitBoard),
+      turn: this.unitTurn,
+      lastMove: this.unitLastMove ? [...this.unitLastMove] : null,
+      feedbackText,
+      feedbackType,
+      goodMark: this.unitGoodMark ? new Set(this.unitGoodMark) : null,
+      badMark: this.unitBadMark ? new Set(this.unitBadMark) : null
+    };
+  },
+
+  initUnitBoardHistory(card, initialFeedback = null) {
+    const answerSet = this.getSlideAnswerSet(card, this.unitBoard, this.unitTurn);
+    const defaultMsg = initialFeedback !== null
+      ? initialFeedback
+      : (answerSet
+        ? "盤面の合法手をタップして、良いと思う手を打ってみましょう。"
+        : "盤面の合法手をタップして動きを確認できます。");
+    this.unitGoodMark = null;
+    this.unitBadMark = null;
+    this.unitHistory = [this.createUnitSnapshot(defaultMsg, "")];
+    this.unitHistoryIdx = 0;
+    this.setUnitBoardFeedback(defaultMsg, "");
+  },
+
+  applyUnitSnapshot(idx) {
+    const snap = this.unitHistory[idx];
+    if (!snap) return;
+    const unit = this.getCurrentUnit();
+    const card = unit ? unit.cards[this.activeSlideIdx] : null;
+    this.unitHistoryIdx = idx;
+    this.unitBoard = Othello.cloneBoard(snap.board);
+    this.unitTurn = snap.turn;
+    this.unitLastMove = snap.lastMove ? [...snap.lastMove] : null;
+    this.unitGoodMark = snap.goodMark ? new Set(snap.goodMark) : null;
+    this.unitBadMark = snap.badMark ? new Set(snap.badMark) : null;
+    this.setUnitBoardFeedback(snap.feedbackText, snap.feedbackType);
+    this.renderUnitBoard(card);
+  },
+
+  stepUnitBack() {
+    if (this.unitHistoryIdx <= 0) return;
+    this.applyUnitSnapshot(this.unitHistoryIdx - 1);
+  },
+
+  stepUnitForward() {
+    if (this.unitHistoryIdx >= this.unitHistory.length - 1) return;
+    this.applyUnitSnapshot(this.unitHistoryIdx + 1);
   },
 
   loadUnitSlide(slideIdx, saveActivity = true) {
@@ -2473,11 +3886,15 @@ const LessonApp = {
       if (unitTwoCol) unitTwoCol.classList.remove("single-col");
       boardWrap.style.display = "block";
       placeholder.style.display = "none";
-      this.setUnitBoardFeedback("盤面の合法手をタップして動きを確認できます。");
+      this.initUnitBoardHistory(card);
       this.renderUnitBoard(card);
     } else if (card.noBoard) {
       this.unitBoard = null;
       this.unitLastMove = null;
+      this.unitHistory = [];
+      this.unitHistoryIdx = 0;
+      this.unitGoodMark = null;
+      this.unitBadMark = null;
       if (unitLeftCol) unitLeftCol.style.display = "none";
       if (unitTwoCol) unitTwoCol.classList.add("single-col");
       boardWrap.style.display = "none";
@@ -2485,6 +3902,10 @@ const LessonApp = {
     } else {
       this.unitBoard = null;
       this.unitLastMove = null;
+      this.unitHistory = [];
+      this.unitHistoryIdx = 0;
+      this.unitGoodMark = null;
+      this.unitBadMark = null;
       if (unitLeftCol) unitLeftCol.style.display = "block";
       if (unitTwoCol) unitTwoCol.classList.remove("single-col");
       boardWrap.style.display = "none";
@@ -2650,7 +4071,7 @@ const LessonApp = {
     this.unitBoard = resolved.board;
     this.unitTurn = resolved.turn;
     this.unitLastMove = null;
-    this.setUnitBoardFeedback("盤面を初期状態に戻しました。");
+    this.initUnitBoardHistory(card, "盤面を初期状態に戻しました。");
     this.renderUnitBoard(card);
   },
 
@@ -2665,8 +4086,16 @@ const LessonApp = {
     if (!this.unitBoard) return;
     const unit = this.getCurrentUnit();
     const card = unit ? unit.cards[this.activeSlideIdx] : null;
+    const showLib = this.shouldShowUnitLiberty(unit, card);
     const lib = Othello.calcLiberty(this.unitBoard, move.r, move.c, move.flips);
     const label = Othello.coordLabel(move.r, move.c);
+    const isInitialStep = this.unitHistoryIdx === 0;
+    const answerSet = isInitialStep ? this.getSlideAnswerSet(card, this.unitBoard, this.unitTurn) : null;
+
+    // 戻した状態から新しい手を打った場合は、それより先の「進む」履歴を破棄する
+    if (this.unitHistoryIdx < this.unitHistory.length - 1) {
+      this.unitHistory = this.unitHistory.slice(0, this.unitHistoryIdx + 1);
+    }
 
     SoundManager.playPlace();
     this.unitBoard = Othello.applyMove(this.unitBoard, move.r, move.c, this.unitTurn, move.flips);
@@ -2677,9 +4106,34 @@ const LessonApp = {
     const curMoves = Othello.getValidMoves(this.unitBoard, this.unitTurn);
     this.unitTurn = nextMoves.length > 0 ? next : (curMoves.length > 0 ? this.unitTurn : EMPTY);
 
-    this.setUnitBoardFeedback(
-      `${label} に打ちました（返した石: ${move.flips.length}枚 / 開放度: ${lib}）。「盤面を初期状態に戻す」で何度でも試せます。`
-    );
+    const key = `${move.r},${move.c}`;
+    const libSuffix = showLib ? ` / 開放度: ${lib}` : "";
+    let feedbackText = `${label} に打ちました（返した石: ${move.flips.length}枚${libSuffix}）。←で戻せます。`;
+    let feedbackType = "";
+
+    if (answerSet) {
+      if (answerSet.has(key)) {
+        this.unitGoodMark = new Set([key]);
+        this.unitBadMark = null;
+        SoundManager.playCorrect(0.06);
+        feedbackText = `正解！${label} は狙い通りの好手です（返した石: ${move.flips.length}枚${libSuffix}）。`;
+        feedbackType = "ok";
+      } else {
+        this.unitGoodMark = null;
+        this.unitBadMark = new Set([key]);
+        SoundManager.playWrong(0.06);
+        feedbackText = `ここは違う手です（${label}）。←で戻して別の手を試せます。`;
+        feedbackType = "ng";
+      }
+    } else {
+      this.unitGoodMark = null;
+      this.unitBadMark = null;
+    }
+
+    this.unitHistory.push(this.createUnitSnapshot(feedbackText, feedbackType));
+    this.unitHistoryIdx = this.unitHistory.length - 1;
+
+    this.setUnitBoardFeedback(feedbackText, feedbackType);
     this.renderUnitBoard(card);
   },
 
@@ -2746,7 +4200,13 @@ const LessonApp = {
 
   renderUnitBoard(card) {
     if (!this.unitBoard) return;
+    const unit = this.getCurrentUnit();
     this.renderUnitTurnBadge(card);
+
+    const unitPrevBtn = document.getElementById("btn-unit-prev");
+    const unitNextBtn = document.getElementById("btn-unit-next");
+    if (unitPrevBtn) unitPrevBtn.disabled = this.unitHistoryIdx <= 0;
+    if (unitNextBtn) unitNextBtn.disabled = this.unitHistoryIdx >= this.unitHistory.length - 1;
 
     const blackMoves = Othello.getValidMoves(this.unitBoard, BLACK);
     const whiteMoves = Othello.getValidMoves(this.unitBoard, WHITE);
@@ -2754,17 +4214,30 @@ const LessonApp = {
       `置ける場所 黒: ${blackMoves.length} ／ 白: ${whiteMoves.length}`;
 
     const activeMoves = this.unitTurn === BLACK ? blackMoves : (this.unitTurn === WHITE ? whiteMoves : []);
-    const showMarks = this.unitLastMove === null && card && card.highlights;
-    const goodSet = showMarks ? Othello.toCoordKeySet(card.highlights.good) : null;
-    const badSet = showMarks ? Othello.toCoordKeySet(card.highlights.bad) : null;
-    const threatList = (showMarks && card.highlights.threat)
+    const isInitialStep = this.unitHistoryIdx === 0;
+
+    // 事前の正誤色分け（空きマスのgood/bad）は廃止。既に石が置かれた確定石図解のみ維持する
+    let goodSet = this.unitGoodMark;
+    let badSet = this.unitBadMark;
+    if (isInitialStep && card && card.highlights && Array.isArray(card.highlights.good)) {
+      const staticMarks = new Set();
+      card.highlights.good.forEach(coordStr => {
+        const coord = Othello.parseCoord(coordStr);
+        if (coord && this.unitBoard[coord[0]][coord[1]] !== EMPTY) {
+          staticMarks.add(`${coord[0]},${coord[1]}`);
+        }
+      });
+      if (staticMarks.size > 0) goodSet = staticMarks;
+    }
+
+    const threatList = (isInitialStep && card && card.highlights && card.highlights.threat)
       ? (Array.isArray(card.highlights.threat) ? card.highlights.threat : [card.highlights.threat])
       : null;
     const threatSet = threatList ? Othello.toCoordKeySet(threatList) : null;
 
     renderBoardElement("unit-board", this.unitBoard, {
       moves: activeMoves,
-      showLiberty: true,
+      showLiberty: this.shouldShowUnitLiberty(unit, card),
       showDanger: Boolean(card && card.showDanger),
       lastMove: this.unitLastMove,
       goodSet,
@@ -3628,6 +5101,7 @@ RecordsApp.init();
 DrawerUI.init();
 SettingsApp.init();
 PlayApp.init();
+OnlineMatch.init();
 LessonApp.init();
 DrillApp.init();
 HomeApp.init();
