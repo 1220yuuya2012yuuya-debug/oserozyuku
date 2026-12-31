@@ -200,6 +200,140 @@ const Othello = {
       }
     }
     return { player: p, opponent: o };
+  },
+
+  // 学習用盤面データ（スライド・実践問題）の整合性を自動検証
+  validateBoardItem(item) {
+    const issues = [];
+    const resolved = this.resolveBoardState(item);
+    if (!resolved) return issues;
+
+    const { board, turn } = resolved;
+
+    // 1. 中心4マス（d4, e4, d5, e5）が埋まっているか
+    const centers = [[3, 3], [3, 4], [4, 3], [4, 4]];
+    for (const [r, c] of centers) {
+      if (board[r][c] === EMPTY) {
+        issues.push(`中心${this.coordLabel(r, c)}が空`);
+      }
+    }
+
+    // 2. 実践問題の正解手が合法手か
+    const ansList = Array.isArray(item.answers)
+      ? item.answers
+      : (item.answer ? [item.answer] : []);
+    for (const ans of ansList) {
+      const coord = this.parseCoord(ans);
+      if (!coord) {
+        issues.push(`正解座標不正:${ans}`);
+        continue;
+      }
+      if (this.getFlips(board, coord[0], coord[1], turn).length === 0) {
+        issues.push(`正解${this.coordLabel(coord[0], coord[1])}が非合法`);
+      }
+    }
+
+    // 3. highlights.good / bad が手番から合法手か（既に石が置かれた確定石ハイライトは除外）
+    if (item.highlights) {
+      ["good", "bad"].forEach(kind => {
+        const list = item.highlights[kind];
+        if (!Array.isArray(list)) return;
+        list.forEach(coordStr => {
+          const coord = this.parseCoord(coordStr);
+          if (!coord) return;
+          if (board[coord[0]][coord[1]] !== EMPTY) return;
+          if (this.getFlips(board, coord[0], coord[1], turn).length === 0) {
+            issues.push(`注目手${this.coordLabel(coord[0], coord[1])}が非合法`);
+          }
+        });
+      });
+    }
+
+    // 4. checks（合法・非合法・返す石数・開放度・着手後検証）
+    if (Array.isArray(item.checks)) {
+      for (const chk of item.checks) {
+        let simBoard = this.cloneBoard(board);
+        let simTurn = turn;
+        let simFailed = false;
+
+        if (Array.isArray(chk.after)) {
+          for (const step of chk.after) {
+            const stepCoord = this.parseCoord(typeof step === "string" ? step : step.coord);
+            const stepPlayer = (typeof step === "object" && step && (step.player === BLACK || step.player === WHITE))
+              ? step.player
+              : simTurn;
+            if (!stepCoord) {
+              issues.push("検証手順の座標不正");
+              simFailed = true;
+              break;
+            }
+            const stepFlips = this.getFlips(simBoard, stepCoord[0], stepCoord[1], stepPlayer);
+            if (stepFlips.length === 0) {
+              issues.push(`前提手${this.coordLabel(stepCoord[0], stepCoord[1])}が非合法`);
+              simFailed = true;
+              break;
+            }
+            simBoard = this.applyMove(simBoard, stepCoord[0], stepCoord[1], stepPlayer, stepFlips);
+            simTurn = this.opponent(stepPlayer);
+          }
+        }
+        if (simFailed) continue;
+
+        const target = this.parseCoord(chk.coord);
+        if (!target) {
+          issues.push(`検証座標不正:${chk.coord}`);
+          continue;
+        }
+        const player = (chk.player === BLACK || chk.player === WHITE) ? chk.player : simTurn;
+        const flips = this.getFlips(simBoard, target[0], target[1], player);
+        const isLegal = flips.length > 0;
+        const label = this.coordLabel(target[0], target[1]);
+
+        if (typeof chk.legal === "boolean" && isLegal !== chk.legal) {
+          issues.push(`${label}は${chk.legal ? "合法想定だが非合法" : "非合法想定だが合法"}`);
+          continue;
+        }
+        if (isLegal) {
+          if (typeof chk.flips === "number" && flips.length !== chk.flips) {
+            issues.push(`${label}返り石:${flips.length}(想定${chk.flips})`);
+          }
+          if (typeof chk.liberty === "number") {
+            const lib = this.calcLiberty(simBoard, target[0], target[1], flips);
+            if (lib !== chk.liberty) {
+              issues.push(`${label}開放度:${lib}(想定${chk.liberty})`);
+            }
+          }
+        }
+      }
+    }
+
+    return issues;
+  },
+
+  // 不整合がある場合のみ、盤面ラッパーの隅に小さな警告を表示（問題なければ何も出さない）
+  renderValidationBadge(containerId, item) {
+    const boardEl = document.getElementById(containerId);
+    if (!boardEl) return;
+    const wrap = boardEl.closest(".board-wrap");
+    if (!wrap) return;
+
+    let badge = wrap.querySelector(".data-check-warn");
+    const issues = item ? this.validateBoardItem(item) : [];
+
+    if (issues.length === 0) {
+      if (badge) badge.remove();
+      return;
+    }
+
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.className = "data-check-warn";
+      badge.style.cssText =
+        "margin-top:6px;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.16);" +
+        "border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-size:0.72rem;font-weight:700;text-align:right;";
+      wrap.appendChild(badge);
+    }
+    badge.textContent = `⚠ データ確認要（${issues.join(" / ")}）`;
   }
 };
 
@@ -582,8 +716,10 @@ const PlayApp = {
 
     const optLib = document.getElementById("opt-liberty");
     const optMob = document.getElementById("opt-mobility");
+    const optDanger = document.getElementById("opt-danger");
     if (optLib && config && typeof config.showLiberty === "boolean") optLib.checked = config.showLiberty;
     if (optMob && config && typeof config.showMobility === "boolean") optMob.checked = config.showMobility;
+    if (optDanger && config && typeof config.showDanger === "boolean") optDanger.checked = config.showDanger;
 
     if (config && config.bannerText) {
       this.showGoalBanner(config.bannerText);
@@ -831,6 +967,7 @@ const LessonApp = {
   init() {
     initBoardLabels("unit-col-labels", "unit-row-labels");
     initBoardLabels("practice-col-labels", "practice-row-labels");
+    initBoardLabels("practice-col-labels-b", "practice-row-labels-b");
     this.loadProgress();
     this.bindEvents();
     this.setPracticeMode("step2");
@@ -843,18 +980,46 @@ const LessonApp = {
     this.completedQuestions = new Set();
     try {
       const raw = localStorage.getItem(STEP2_CURRICULUM.storageKey);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return;
-      if (Array.isArray(parsed.completedUnits)) {
-        parsed.completedUnits.forEach(id => {
-          if (typeof id === "string" && id) this.completedUnits.add(id);
-        });
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (Array.isArray(parsed.completedUnits)) {
+            parsed.completedUnits.forEach(id => {
+              if (typeof id === "string" && id) this.completedUnits.add(id);
+            });
+          }
+          if (Array.isArray(parsed.completedQuestions)) {
+            parsed.completedQuestions.forEach(id => {
+              if (typeof id === "string" && id) this.completedQuestions.add(id);
+            });
+          }
+        }
+        return;
       }
-      if (Array.isArray(parsed.completedQuestions)) {
-        parsed.completedQuestions.forEach(id => {
-          if (typeof id === "string" && id) this.completedQuestions.add(id);
-        });
+
+      // 旧セーブデータ（旧ブロック1＝新ブロック4）があれば自動移行して衝突を防ぐ
+      if (STEP2_CURRICULUM.legacyStorageKey) {
+        const legacyRaw = localStorage.getItem(STEP2_CURRICULUM.legacyStorageKey);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (legacy && typeof legacy === "object") {
+            if (Array.isArray(legacy.completedUnits)) {
+              legacy.completedUnits.forEach(id => {
+                if (typeof id === "string" && id.startsWith("unit-1-")) {
+                  this.completedUnits.add(id.replace(/^unit-1-/, "unit-4-"));
+                }
+              });
+            }
+            if (Array.isArray(legacy.completedQuestions)) {
+              legacy.completedQuestions.forEach(id => {
+                if (typeof id === "string" && id.startsWith("p1-")) {
+                  this.completedQuestions.add(id.replace(/^p1-/, "p4-"));
+                }
+              });
+            }
+            this.saveProgress();
+          }
+        }
       }
     } catch (e) {
       // 古いデータ破損やfile://でのstorage制限でもエラーにしない
@@ -951,12 +1116,6 @@ const LessonApp = {
     this.setView("overview");
     this.renderOverview();
   },
-  /* ---------- ビュー1：カリキュラム一覧 ---------- */
-  showOverview() {
-    this.setView("overview");
-    this.renderOverview();
-  },
-
   renderOverview() {
     let totalUnits = 0;
     let doneUnits = 0;
@@ -998,7 +1157,10 @@ const LessonApp = {
 
       const titleWrap = document.createElement("div");
       titleWrap.className = "curr-block-title";
-      titleWrap.innerHTML = `<span class="curr-block-num">ブロック${block.number}</span><span>${this.escapeHtml(block.title)}</span>`;
+      const stepBadge = block.stepLabel
+        ? `<span class="step-badge step-${block.step || 1}">${this.escapeHtml(block.stepLabel)}</span>`
+        : "";
+      titleWrap.innerHTML = `${stepBadge}<span class="curr-block-num">ブロック${block.number}</span><span>${this.escapeHtml(block.title)}</span>`;
 
       const statusTag = document.createElement("span");
       statusTag.className = "curr-status-tag" + (block.status === "ready" ? " ready" : "");
@@ -1148,8 +1310,10 @@ const LessonApp = {
     const srcLink = document.getElementById("unit-source-link");
     srcLink.href = unit.sourceUrl;
 
-    // 連動盤面 または プレースホルダ
+    // 連動盤面 または テキストのみ（noBoard） または プレースホルダ
     const resolved = Othello.resolveBoardState(card);
+    const unitTwoCol = document.getElementById("unit-two-col");
+    const unitLeftCol = document.getElementById("unit-left-col");
     const boardWrap = document.getElementById("unit-board-wrap");
     const placeholder = document.getElementById("unit-board-placeholder");
 
@@ -1157,13 +1321,24 @@ const LessonApp = {
       this.unitBoard = resolved.board;
       this.unitTurn = resolved.turn;
       this.unitLastMove = null;
+      if (unitLeftCol) unitLeftCol.style.display = "block";
+      if (unitTwoCol) unitTwoCol.classList.remove("single-col");
       boardWrap.style.display = "block";
       placeholder.style.display = "none";
       this.setUnitBoardFeedback("盤面の合法手をタップして動きと開放度を確認できます。");
       this.renderUnitBoard(card);
+    } else if (card.noBoard) {
+      this.unitBoard = null;
+      this.unitLastMove = null;
+      if (unitLeftCol) unitLeftCol.style.display = "none";
+      if (unitTwoCol) unitTwoCol.classList.add("single-col");
+      boardWrap.style.display = "none";
+      placeholder.style.display = "none";
     } else {
       this.unitBoard = null;
       this.unitLastMove = null;
+      if (unitLeftCol) unitLeftCol.style.display = "block";
+      if (unitTwoCol) unitTwoCol.classList.remove("single-col");
       boardWrap.style.display = "none";
       placeholder.style.display = "flex";
 
@@ -1384,6 +1559,7 @@ const LessonApp = {
       threatCoord,
       onCellClick: m => this.handleUnitBoardMove(m)
     });
+    Othello.renderValidationBadge("unit-board", card);
   },
 
   /* ---------- ビュー3：演習問題画面 ---------- */
@@ -1434,6 +1610,7 @@ const LessonApp = {
 
   loadPracticeQuestion(qIdx) {
     const practice = this.getCurrentPractice();
+    const block = this.getBlock(this.activeBlockId);
     if (!practice || !practice.questions[qIdx]) return;
 
     this.activePracticeIdx = qIdx;
@@ -1441,7 +1618,7 @@ const LessonApp = {
 
     this.practiceAnswered = false;
     this.practiceRevealed = false;
-    this.practiceLastMove = null;
+    this.practiceLastMove = q.initialLastMove ? Othello.parseCoord(q.initialLastMove) : null;
     this.practiceGoodSet = null;
     this.practiceBadSet = null;
 
@@ -1449,14 +1626,37 @@ const LessonApp = {
     document.getElementById("practice-source-link").href = practice.sourceUrl;
     document.getElementById("practice-placeholder-link").href = practice.sourceUrl;
 
+    const ctaTextEl = document.getElementById("practice-cpu-cta-text");
+    if (ctaTextEl && block && block.cpuPractice) {
+      ctaTextEl.textContent = block.cpuPractice.bannerText;
+    }
+
+    const footerNoteEl = document.getElementById("practice-footer-note");
+    if (footerNoteEl) {
+      if (practice.footerNote) {
+        footerNoteEl.style.display = "block";
+        footerNoteEl.innerHTML = practice.footerUrl
+          ? `<a href="${this.escapeHtml(practice.footerUrl)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(practice.footerNote)} ↗</a>`
+          : this.escapeHtml(practice.footerNote);
+      } else {
+        footerNoteEl.style.display = "none";
+      }
+    }
+
     // 問題ヘッダー
     document.getElementById("practice-q-title").textContent = q.title;
+    const hasTurn = q.turn === BLACK || q.turn === WHITE;
     const turnText = q.turn === BLACK ? "黒番" : "白番";
     const turnClass = "turn-pill " + (q.turn === BLACK ? "black" : "white");
 
     const qTurnEl = document.getElementById("practice-q-turn");
-    qTurnEl.textContent = turnText;
-    qTurnEl.className = turnClass;
+    if (hasTurn) {
+      qTurnEl.style.display = "inline-flex";
+      qTurnEl.textContent = turnText;
+      qTurnEl.className = turnClass;
+    } else {
+      qTurnEl.style.display = "none";
+    }
 
     const qNoteEl = document.getElementById("practice-q-note");
     if (q.note) {
@@ -1466,36 +1666,48 @@ const LessonApp = {
       qNoteEl.style.display = "none";
     }
 
-    // 盤面の有無でタップ回答 / 座標入力モードを自動切替
-    const resolved = Othello.resolveBoardState(q);
+    const twoCol = document.getElementById("practice-two-col");
+    const leftCol = document.getElementById("practice-left-col");
     const boardWrap = document.getElementById("practice-board-wrap");
     const placeholder = document.getElementById("practice-board-placeholder");
+    const choicesEl = document.getElementById("practice-choices");
     const coordInput = document.getElementById("practice-coord-input");
     const checkBtn = document.getElementById("btn-practice-check");
 
     coordInput.value = "";
+    const resolved = Othello.resolveBoardState(q);
+    const isChoice = q.type === "choice";
 
+    // 左カラム（盤面あり / テキストのみ / 未登録プレースホルダ）
     if (resolved) {
       this.practiceBoard = resolved.board;
       this.practiceTurn = resolved.turn;
+      if (leftCol) leftCol.style.display = "block";
+      if (twoCol) twoCol.classList.remove("single-col");
       boardWrap.style.display = "block";
       placeholder.style.display = "none";
-      coordInput.style.display = "none";
-      checkBtn.style.display = "none";
-      document.getElementById("practice-q-prompt").textContent =
-        `${turnText}です。最善と思う合法手を盤面でタップしてください。`;
-      this.setPracticeResult("盤面の合法手をタップして解答するか、「正解・解説を見る」で確認できます。");
       this.renderPracticeBoard();
+    } else if (q.noBoard) {
+      this.practiceBoard = null;
+      if (leftCol) leftCol.style.display = "none";
+      if (twoCol) twoCol.classList.add("single-col");
+      boardWrap.style.display = "none";
+      placeholder.style.display = "none";
     } else {
       this.practiceBoard = null;
+      if (leftCol) leftCol.style.display = "block";
+      if (twoCol) twoCol.classList.remove("single-col");
       boardWrap.style.display = "none";
       placeholder.style.display = "flex";
-      coordInput.style.display = "inline-block";
-      checkBtn.style.display = "inline-block";
 
       const phTurn = document.getElementById("practice-placeholder-turn");
-      phTurn.textContent = turnText;
-      phTurn.className = turnClass;
+      if (hasTurn) {
+        phTurn.style.display = "inline-flex";
+        phTurn.textContent = turnText;
+        phTurn.className = turnClass;
+      } else {
+        phTurn.style.display = "none";
+      }
 
       const phNote = document.getElementById("practice-placeholder-note");
       if (q.note) {
@@ -1505,14 +1717,43 @@ const LessonApp = {
         phNote.style.display = "none";
       }
 
-      // 未回答時は答えネタバレ防止のため注目座標を隠す
       const phFocus = document.getElementById("practice-placeholder-focus");
       phFocus.style.display = "none";
       phFocus.textContent = "";
+    }
 
-      document.getElementById("practice-q-prompt").textContent =
-        `元記事の「${q.title}」を確認し、${turnText}の最善手の座標を入力してください。`;
-      this.setPracticeResult("最善手の座標（例：g6）を入力するか、「正解・解説を見る」を押してください。");
+    // 回答UI（選択式 / 盤面タップ / 座標入力）
+    if (isChoice && Array.isArray(q.choices)) {
+      choicesEl.style.display = "flex";
+      choicesEl.innerHTML = "";
+      q.choices.forEach((label, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn";
+        btn.textContent = `${idx + 1}. ${label}`;
+        btn.addEventListener("click", () => this.handlePracticeChoiceAnswer(idx));
+        choicesEl.appendChild(btn);
+      });
+      coordInput.style.display = "none";
+      checkBtn.style.display = "none";
+      document.getElementById("practice-q-prompt").textContent = q.question || "正しい選択肢を選んでください。";
+      this.setPracticeResult("選択肢をタップして解答するか、「正解・解説を見る」で確認できます。");
+    } else {
+      choicesEl.style.display = "none";
+      choicesEl.innerHTML = "";
+      if (resolved) {
+        coordInput.style.display = "none";
+        checkBtn.style.display = "none";
+        document.getElementById("practice-q-prompt").textContent =
+          `${turnText}です。最善と思う合法手を盤面でタップしてください。`;
+        this.setPracticeResult("盤面の合法手をタップして解答するか、「正解・解説を見る」で確認できます。");
+      } else {
+        coordInput.style.display = "inline-block";
+        checkBtn.style.display = "inline-block";
+        document.getElementById("practice-q-prompt").textContent =
+          `元記事の「${q.title}」を確認し、${turnText}の最善手の座標を入力してください。`;
+        this.setPracticeResult("最善手の座標（例：g6）を入力するか、「正解・解説を見る」を押してください。");
+      }
     }
 
     const prevBtn = document.getElementById("btn-practice-prev");
@@ -1616,14 +1857,66 @@ const LessonApp = {
     this.renderPracticeBoard();
   },
 
+  handlePracticeChoiceAnswer(choiceIdx) {
+    if (this.practiceAnswered) return;
+    const practice = this.getCurrentPractice();
+    if (!practice) return;
+    const q = practice.questions[this.activePracticeIdx];
+    const isCorrect = choiceIdx === q.answerIndex;
+
+    this.practiceAnswered = true;
+    this.practiceRevealed = true;
+
+    const btns = document.querySelectorAll("#practice-choices .choice-btn");
+    btns.forEach((b, idx) => {
+      b.disabled = true;
+      if (idx === q.answerIndex) b.classList.add("is-correct");
+      else if (idx === choiceIdx && !isCorrect) b.classList.add("is-wrong");
+    });
+
+    if (this.practiceBoard && q.highlights && q.highlights.good) {
+      this.practiceGoodSet = Othello.toCoordKeySet(q.highlights.good);
+      this.renderPracticeBoard();
+    }
+
+    if (isCorrect) {
+      this.completedQuestions.add(q.id);
+      this.saveProgress();
+      this.setPracticeResult(`正解！ ${q.explanation}`, "ok");
+    } else {
+      const correctText = Array.isArray(q.choices) ? q.choices[q.answerIndex] : "";
+      this.setPracticeResult(`惜しい！（正解：${correctText}） ${q.explanation}`, "ng");
+    }
+
+    this.updatePracticeClearButton();
+    this.buildPracticeNav();
+  },
+
   revealPracticeAnswer() {
     const practice = this.getCurrentPractice();
     if (!practice) return;
     const q = practice.questions[this.activePracticeIdx];
-    const answers = this.getAnswerCoords(q);
-    const answerLabels = answers.map(([r, c]) => Othello.coordLabel(r, c)).join(" / ");
 
     this.practiceRevealed = true;
+
+    if (q.type === "choice") {
+      const correctText = Array.isArray(q.choices) ? q.choices[q.answerIndex] : "";
+      document.querySelectorAll("#practice-choices .choice-btn").forEach((b, idx) => {
+        if (idx === q.answerIndex) b.classList.add("is-correct");
+      });
+      if (this.practiceBoard && q.highlights && q.highlights.good) {
+        this.practiceGoodSet = Othello.toCoordKeySet(q.highlights.good);
+        this.renderPracticeBoard();
+      }
+      this.setPracticeResult(
+        `正解：${correctText} — ${q.explanation}（確認できたら「クリアとして記録」を押せます）`,
+        "ok"
+      );
+      return;
+    }
+
+    const answers = this.getAnswerCoords(q);
+    const answerLabels = answers.map(([r, c]) => Othello.coordLabel(r, c)).join(" / ");
     this.showPracticePlaceholderFocus(q);
 
     if (this.practiceBoard) {
@@ -1653,7 +1946,10 @@ const LessonApp = {
 
   renderPracticeBoard() {
     if (!this.practiceBoard) return;
-    const moves = this.practiceAnswered ? [] : Othello.getValidMoves(this.practiceBoard, this.practiceTurn);
+    const practice = this.getCurrentPractice();
+    const q = practice ? practice.questions[this.activePracticeIdx] : null;
+    const isChoice = q && q.type === "choice";
+    const moves = (this.practiceAnswered || isChoice) ? [] : Othello.getValidMoves(this.practiceBoard, this.practiceTurn);
     renderBoardElement("practice-board", this.practiceBoard, {
       moves,
       showLiberty: false,
@@ -1661,8 +1957,33 @@ const LessonApp = {
       lastMove: this.practiceLastMove,
       goodSet: this.practiceGoodSet,
       badSet: this.practiceBadSet,
-      onCellClick: m => this.handlePracticeBoardAnswer(m)
+      onCellClick: isChoice ? null : (m => this.handlePracticeBoardAnswer(m))
     });
+    Othello.renderValidationBadge("practice-board", q);
+
+    // 2盤面比較（boardB がある場合）
+    const wrapB = document.getElementById("practice-board-b-wrap");
+    const labelA = document.getElementById("practice-board-a-label");
+    const labelB = document.getElementById("practice-board-b-label");
+    if (q && Array.isArray(q.boardB) && q.boardB.length === 8 && wrapB) {
+      const boardB = Othello.parseBoard(q.boardB);
+      wrapB.style.display = "block";
+      if (labelA) {
+        labelA.style.display = "block";
+        labelA.textContent = (q.boardLabels && q.boardLabels[0]) ? q.boardLabels[0] : "盤面A";
+      }
+      if (labelB) {
+        labelB.textContent = (q.boardLabels && q.boardLabels[1]) ? q.boardLabels[1] : "盤面B";
+      }
+      renderBoardElement("practice-board-b", boardB, {
+        moves: [],
+        showLiberty: false,
+        showDanger: true
+      });
+    } else {
+      if (wrapB) wrapB.style.display = "none";
+      if (labelA) labelA.style.display = "none";
+    }
   },
 
   escapeHtml(str) {

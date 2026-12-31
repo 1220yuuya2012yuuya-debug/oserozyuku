@@ -102,11 +102,11 @@
   <!-- ==================== TAB 1: 授業（Step 2：初級者向け） ==================== -->
   <section id="tab-lesson" class="tab-panel active">
 
-    <!-- ビュー1：カリキュラム一覧（全9ブロック） -->
+    <!-- ビュー1：カリキュラム一覧（全12ブロック） -->
     <div id="lesson-view-overview">
       <div class="panel curr-header-panel">
         <div class="panel-title" style="margin-bottom:8px;">
-          <span>Step 2：初級者向けカリキュラム（全9ブロック）</span>
+          <span>オセロ学習カリキュラム（全12ブロック）</span>
           <span class="version-badge" id="curr-progress-badge">進捗 0%</span>
         </div>
         <p class="curr-lead">「STEP 1 授業 → STEP 2 簡単な問題 → STEP 3 対戦」の順に進めて定着させます（各ステップは自由に移動できます）。</p>
@@ -130,9 +130,9 @@
         <a class="btn btn-sm btn-source" id="unit-source-link" href="#" target="_blank" rel="noopener noreferrer">元記事で確認 ↗</a>
       </div>
 
-      <div class="two-col">
+      <div class="two-col" id="unit-two-col">
         <!-- 左：連動盤面 または プレースホルダカード -->
-        <div>
+        <div id="unit-left-col">
           <div id="unit-board-wrap" style="display:none;">
             <div class="board-wrap">
               <div class="board-grid-outer">
@@ -186,8 +186,8 @@
   <!-- ==================== TAB 2: 問題（演習） ==================== -->
   <section id="tab-practice" class="tab-panel">
     <div class="practice-mode-bar">
-      <button type="button" class="pill-btn active" id="btn-mode-step2">STEP 2：初級中割り・実践問題No.1（全10問）</button>
-      <button type="button" class="pill-btn" id="btn-mode-drill">復習：次の一手ドリル（Step 1・全5問）</button>
+      <button type="button" class="pill-btn active" id="btn-mode-step2">STEP 2：カリキュラム演習問題</button>
+      <button type="button" class="pill-btn" id="btn-mode-drill">復習：次の一手ドリル（全5問）</button>
     </div>
 
     <!-- モードA：Step 2 演習問題画面（初級中割り・実践問題No.1：全10問） -->
@@ -203,15 +203,26 @@
 
       <div class="item-nav" id="practice-nav"></div>
 
-      <div class="two-col">
+      <div class="two-col" id="practice-two-col">
         <!-- 左：盤面 または プレースホルダカード -->
-        <div>
+        <div id="practice-left-col">
           <div id="practice-board-wrap" style="display:none;">
+            <div class="compare-board-label" id="practice-board-a-label" style="display:none;"></div>
             <div class="board-wrap">
               <div class="board-grid-outer">
                 <div class="col-labels" id="practice-col-labels"></div>
                 <div class="row-labels" id="practice-row-labels"></div>
                 <div class="board" id="practice-board"></div>
+              </div>
+            </div>
+            <div id="practice-board-b-wrap" style="display:none;margin-top:12px;">
+              <div class="compare-board-label" id="practice-board-b-label"></div>
+              <div class="board-wrap">
+                <div class="board-grid-outer">
+                  <div class="col-labels" id="practice-col-labels-b"></div>
+                  <div class="row-labels" id="practice-row-labels-b"></div>
+                  <div class="board" id="practice-board-b"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -239,6 +250,8 @@
             <p id="practice-q-prompt" style="font-size:0.9rem;color:var(--text-main);margin-top:6px;"></p>
           </div>
 
+          <div class="practice-choices" id="practice-choices" style="display:none;"></div>
+
           <div class="practice-input-area" id="practice-input-area">
             <input type="text" id="practice-coord-input" class="coord-input" placeholder="例: g6" maxlength="2" autocomplete="off" aria-label="解答座標">
             <button type="button" class="btn btn-primary" id="btn-practice-check">座標で回答</button>
@@ -258,12 +271,13 @@
           </div>
 
           <div class="cta-box" id="practice-cpu-cta">
-            <div class="cta-box-text">ブロック1の仕上げに、開放度と中割りを意識して対局しよう</div>
+            <div class="cta-box-text" id="practice-cpu-cta-text">学んだことを意識してCPUと対戦しよう</div>
             <button type="button" class="btn btn-primary btn-cta" id="btn-practice-to-cpu">STEP 3：CPUと対戦して試す</button>
           </div>
+
+          <div class="practice-footer-note" id="practice-footer-note" style="display:none;"></div>
         </div>
       </div>
-    </div>
 
     <!-- モードB：Step 1 次の一手ドリル（既存機能そのまま保持） -->
     <div id="practice-mode-drill" style="display:none;">

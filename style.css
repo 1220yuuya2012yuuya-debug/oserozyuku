@@ -1410,6 +1410,216 @@ select.ctrl-select {
   border-color: var(--accent);
 }
 
+/* ブロック内 STEP 1〜3 見出し & 問題タブ切替バー */
+.curr-step-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.curr-step-section:first-of-type {
+  margin-top: 6px;
+  padding-top: 10px;
+}
+
+.curr-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.step-label {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(52, 211, 153, 0.16);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.step-label.step-2 {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.step-label.step-3 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.step-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.curr-step-section .curr-unit-list {
+  margin-bottom: 0;
+}
+
+.curr-step-section .cta-box {
+  margin-top: 0;
+}
+
+.practice-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* ブロック内 STEP 1〜3 見出し & 問題タブ切替バー */
+.curr-step-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.curr-step-section:first-of-type {
+  margin-top: 6px;
+  padding-top: 10px;
+}
+
+.curr-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.step-label {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(52, 211, 153, 0.16);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.step-label.step-2 {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.step-label.step-3 {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.step-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.curr-step-section .curr-unit-list {
+  margin-bottom: 0;
+}
+
+.curr-step-section .cta-box {
+  margin-top: 0;
+}
+
+.practice-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* Step1 / Step2 ラベル・テキストのみ1カラム・選択式・2盤面比較 */
+.step-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-sub);
+}
+
+.step-badge.step-1 {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+
+.step-badge.step-2 {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.two-col.single-col {
+  grid-template-columns: 1fr;
+}
+
+.practice-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.choice-btn {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.choice-btn.is-correct {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
+  color: #dcfce7;
+}
+
+.choice-btn.is-wrong {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fee2e2;
+}
+
+.compare-board-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.practice-footer-note {
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--text-sub);
+  text-align: right;
+}
+
+.practice-footer-note a {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
 /* スマホ縦画面向け調整 */
 @media (max-width: 600px) {
   header {
