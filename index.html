@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.jpg" type="image/jpeg">
+<link rel="apple-touch-icon" href="icon.jpg">
+<meta name="theme-color" content="#0f8a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="オセロ塾">
 <title>オセロ学習アプリ｜初心者向け講座・問題演習・CPU＆友達対戦</title>
 <meta name="description" content="オセロの基本定石や中割り、終盤の考え方を授業・問題・CPU対戦で学べる無料Webアプリ。パーティコードで友達とのオンライン対戦にも対応。">
 <meta name="google-site-verification" content="29iR3OdadlP5ZvRYzz6CCBorwuihopZ1GYCSNxZaucw" />
@@ -110,6 +117,16 @@
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
       </svg>
       <span>設定</span>
+    </button>
+
+    <hr class="drawer-divider" id="drawer-pwa-divider">
+
+    <button type="button" class="drawer-item" id="btn-drawer-pwa-guide">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+      </svg>
+      <span>ホーム画面に追加（アプリ化）</span>
     </button>
   </nav>
 </aside>
@@ -1222,6 +1239,67 @@
     </div>
   </section>
 </main>
+
+<!-- アプリ化（ホーム画面に追加）チュートリアルモーダル -->
+<div class="pwa-modal-overlay" id="pwa-guide-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-guide-title" aria-hidden="true">
+  <div class="pwa-modal-dialog">
+    <div class="pwa-modal-head">
+      <h2 class="pwa-modal-title" id="pwa-guide-title">ホーム画面に追加（アプリ化）</h2>
+      <button type="button" class="pwa-modal-close-btn" id="btn-pwa-guide-close" aria-label="閉じる">×</button>
+    </div>
+
+    <div class="pwa-modal-body">
+      <p class="pwa-modal-lead">ホーム画面にアイコンを追加すると、普通のアプリのように全画面ですぐ開けます。</p>
+
+      <div class="pwa-install-now-wrap" id="pwa-install-now-wrap" style="display:none;">
+        <button type="button" class="btn btn-primary pwa-install-now-btn" id="btn-pwa-install-now">今すぐアプリをインストール</button>
+      </div>
+
+      <div class="pwa-os-tabs" role="tablist" aria-label="お使いのスマホの種類">
+        <button type="button" class="pwa-os-tab active" id="pwa-tab-ios" role="tab" aria-selected="true" aria-controls="pwa-panel-ios" data-pwa-os="ios">iPhone (Safari)</button>
+        <button type="button" class="pwa-os-tab" id="pwa-tab-android" role="tab" aria-selected="false" aria-controls="pwa-panel-android" data-pwa-os="android">Android (Chrome)</button>
+      </div>
+
+      <div class="pwa-os-panel active" id="pwa-panel-ios" role="tabpanel" aria-labelledby="pwa-tab-ios">
+        <ol class="pwa-steps-list">
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">1</span>
+            <span class="pwa-step-text">必ず <strong>Safari</strong> でこのページを開く（LINEやXのアプリ内ブラウザでは追加できません）。</span>
+          </li>
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">2</span>
+            <span class="pwa-step-text">画面下の <strong>共有ボタン（四角に上矢印）</strong> をタップする。</span>
+          </li>
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">3</span>
+            <span class="pwa-step-text">メニューを下にスクロールして <strong>「ホーム画面に追加」</strong> → 右上の <strong>「追加」</strong> をタップ！</span>
+          </li>
+        </ol>
+      </div>
+
+      <div class="pwa-os-panel" id="pwa-panel-android" role="tabpanel" aria-labelledby="pwa-tab-android">
+        <ol class="pwa-steps-list">
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">1</span>
+            <span class="pwa-step-text"><strong>Chrome</strong> でこのページを開く。</span>
+          </li>
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">2</span>
+            <span class="pwa-step-text">右上の <strong>「⋮」メニュー</strong> をタップする。</span>
+          </li>
+          <li class="pwa-step-item">
+            <span class="pwa-step-num" aria-hidden="true">3</span>
+            <span class="pwa-step-text"><strong>「アプリをインストール」</strong>（または「ホーム画面に追加」）→ <strong>「インストール」</strong> をタップ！</span>
+          </li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="pwa-modal-foot">
+      <button type="button" class="btn" id="btn-pwa-guide-close-footer">閉じる</button>
+    </div>
+  </div>
+</div>
 
 <script src="data-common.js"></script>
 <script src="data-block1.js"></script>

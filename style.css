@@ -5386,3 +5386,262 @@ select.ctrl-select.ctrl-select-sm {
     font-size: 0.71rem;
   }
 }
+
+/* ==================== アプリ化（ホーム画面に追加）チュートリアルモーダル ==================== */
+body.pwa-modal-open {
+  overflow: hidden;
+}
+
+.pwa-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-bg);
+  z-index: 1500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.pwa-modal-overlay.is-open {
+  display: flex;
+}
+
+.pwa-modal-dialog {
+  width: min(480px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pwa-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pwa-modal-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+
+.pwa-modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-sub);
+  border: 1.5px solid var(--border);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-modal-close-btn:active {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--text-main);
+}
+
+.pwa-modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pwa-modal-lead {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-sub);
+}
+
+.pwa-install-now-wrap {
+  display: flex;
+}
+
+.pwa-install-now-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pwa-os-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+}
+
+.pwa-os-tab {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-os-tab:active {
+  background: var(--bg-hover);
+}
+
+.pwa-os-tab.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.pwa-os-panel {
+  display: none;
+}
+
+.pwa-os-panel.active {
+  display: block;
+}
+
+.pwa-steps-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+
+.pwa-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.pwa-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft-bg);
+  border: 1.5px solid var(--accent-soft-border);
+  color: var(--accent-soft-text);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pwa-step-text {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  word-break: break-word;
+}
+
+.pwa-step-text strong {
+  color: var(--accent-soft-text);
+  font-weight: 800;
+}
+
+.pwa-modal-foot {
+  padding: 11px 16px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .pwa-modal-overlay {
+    padding: 10px;
+  }
+
+  .pwa-modal-dialog {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .pwa-modal-head {
+    padding: 11px 12px;
+  }
+
+  .pwa-modal-title {
+    font-size: 0.94rem;
+  }
+
+  .pwa-modal-body {
+    padding: 12px;
+    gap: 11px;
+  }
+
+  .pwa-modal-lead {
+    font-size: 0.83rem;
+  }
+
+  .pwa-os-tab {
+    padding: 7px 6px;
+    font-size: 0.8rem;
+  }
+
+  .pwa-step-item {
+    padding: 9px 10px;
+    gap: 9px;
+  }
+
+  .pwa-step-num {
+    width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
+  }
+
+  .pwa-step-text {
+    font-size: 0.83rem;
+  }
+
+  .pwa-modal-foot {
+    padding: 10px 12px;
+  }
+
+  .pwa-modal-foot .btn {
+    width: 100%;
+    text-align: center;
+  }
+}

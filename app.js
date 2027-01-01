@@ -2742,6 +2742,158 @@ const SettingsApp = {
   }
 };
 
+/* -------------------- アプリ化（ホーム画面に追加）チュートリアル制御 -------------------- */
+const PwaGuideUI = {
+  isOpen: false,
+  deferredPrompt: null,
+  modalEl: null,
+  drawerBtn: null,
+  drawerDivider: null,
+  installWrapEl: null,
+  installBtn: null,
+
+  init() {
+    this.modalEl = document.getElementById("pwa-guide-modal");
+    this.drawerBtn = document.getElementById("btn-drawer-pwa-guide");
+    this.drawerDivider = document.getElementById("drawer-pwa-divider");
+    this.installWrapEl = document.getElementById("pwa-install-now-wrap");
+    this.installBtn = document.getElementById("btn-pwa-install-now");
+
+    if (this.isStandalone()) {
+      this.hideDrawerEntry();
+    }
+
+    if (this.drawerBtn) {
+      this.drawerBtn.addEventListener("click", () => {
+        DrawerUI.close();
+        this.open();
+      });
+    }
+
+    const closeBtn = document.getElementById("btn-pwa-guide-close");
+    const closeFooterBtn = document.getElementById("btn-pwa-guide-close-footer");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => this.close());
+    }
+    if (closeFooterBtn) {
+      closeFooterBtn.addEventListener("click", () => this.close());
+    }
+
+    if (this.modalEl) {
+      this.modalEl.addEventListener("click", e => {
+        if (e.target === this.modalEl) {
+          this.close();
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-pwa-os]").forEach(tabBtn => {
+      tabBtn.addEventListener("click", () => {
+        this.selectTab(tabBtn.dataset.pwaOs);
+      });
+    });
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && this.isOpen) {
+        this.close();
+      }
+    });
+
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      this.updateInstallButton();
+    });
+
+    window.addEventListener("appinstalled", () => {
+      this.deferredPrompt = null;
+      this.updateInstallButton();
+      this.hideDrawerEntry();
+    });
+
+    if (this.installBtn) {
+      this.installBtn.addEventListener("click", async () => {
+        if (!this.deferredPrompt) return;
+        const promptEvent = this.deferredPrompt;
+        this.deferredPrompt = null;
+        this.updateInstallButton();
+        try {
+          await promptEvent.prompt();
+          await promptEvent.userChoice;
+        } catch (err) {
+          // ユーザーキャンセル・未対応環境でも安全に継続
+        }
+      });
+    }
+
+    this.updateInstallButton();
+  },
+
+  isStandalone() {
+    return Boolean(
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  },
+
+  hideDrawerEntry() {
+    if (this.drawerDivider) this.drawerDivider.style.display = "none";
+    if (this.drawerBtn) this.drawerBtn.style.display = "none";
+  },
+
+  detectDefaultOs() {
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+    if (/Android/i.test(ua)) return "android";
+    return "ios";
+  },
+
+  selectTab(os) {
+    const targetOs = os === "android" ? "android" : "ios";
+    const iosTab = document.getElementById("pwa-tab-ios");
+    const androidTab = document.getElementById("pwa-tab-android");
+    const iosPanel = document.getElementById("pwa-panel-ios");
+    const androidPanel = document.getElementById("pwa-panel-android");
+
+    if (iosTab) {
+      const isIos = targetOs === "ios";
+      iosTab.classList.toggle("active", isIos);
+      iosTab.setAttribute("aria-selected", isIos ? "true" : "false");
+    }
+    if (androidTab) {
+      const isAndroid = targetOs === "android";
+      androidTab.classList.toggle("active", isAndroid);
+      androidTab.setAttribute("aria-selected", isAndroid ? "true" : "false");
+    }
+    if (iosPanel) iosPanel.classList.toggle("active", targetOs === "ios");
+    if (androidPanel) androidPanel.classList.toggle("active", targetOs === "android");
+  },
+
+  updateInstallButton() {
+    if (!this.installWrapEl) return;
+    this.installWrapEl.style.display = this.deferredPrompt ? "flex" : "none";
+  },
+
+  open() {
+    if (!this.modalEl) return;
+    if (typeof GlossaryUI !== "undefined") GlossaryUI.close();
+    this.selectTab(this.detectDefaultOs());
+    this.updateInstallButton();
+    this.isOpen = true;
+    this.modalEl.classList.add("is-open");
+    this.modalEl.setAttribute("aria-hidden", "false");
+    document.body.classList.add("pwa-modal-open");
+  },
+
+  close() {
+    if (!this.modalEl) return;
+    this.isOpen = false;
+    this.modalEl.classList.remove("is-open");
+    this.modalEl.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("pwa-modal-open");
+  }
+};
+
 /* -------------------- ナビゲーション＆アプリ起動初期化 -------------------- */
 const brandHomeBtn = document.getElementById("btn-brand-home");
 if (brandHomeBtn) {
@@ -2769,6 +2921,7 @@ GlossaryUI.init();
 GlossaryPageApp.init();
 RecordsApp.init();
 DrawerUI.init();
+PwaGuideUI.init();
 ProfileApp.init();
 SettingsApp.init();
 PlayApp.init();
@@ -2781,3 +2934,11 @@ if (typeof CloudSync !== "undefined") {
   CloudSync.init();
 }
 switchTab("home");
+
+if (window.location.protocol !== "file:" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => {
+      console.warn("Service Worker registration failed:", err);
+    });
+  });
+}

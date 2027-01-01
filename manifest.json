@@ -1,0 +1,18 @@
+{
+  "name": "オセロ学習ツール",
+  "short_name": "オセロ塾",
+  "description": "オセロの基本定石や中割り、終盤の考え方を授業・問題・CPU＆友達対戦で学べる学習アプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f8a5f",
+  "icons": [
+    {
+      "src": "./icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
