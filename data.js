@@ -83,7 +83,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-1-c1",
               heading: "導入：初心者が信じがちな4つの誤解",
-              body: "初心者が信じがちな4つの誤解（①角を取れば絶対勝てる ②石が多いほど勝ちだから序盤から多く取る ③端の列を取ると有利 ④端の1つ内側に打つと端を取られるから最初は真ん中16マスだけに打つ）は、実はどれも絶対の正解ではなく負けパターンにつながりやすい。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "オセロって簡単っしょ！ ①角を取れば絶対勝ち ②序盤からいっぱい取る ③端の列を取れば有利 ④最初は真ん中16マスだけに打つ！ 完璧じゃね？" },
+                { speaker: "teruaki", text: "おいおい、それ全部『初心者が負ける4大誤解』だぞ…" },
+                { speaker: "shota", text: "えっ、4つ全部！？ ウソだろ！？" },
+                { speaker: "teruaki", text: "マジ。どれも絶対の正解じゃないし、むしろ負けパターン一直線なんだ。1つずつ盤面で確かめていくぞ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -99,7 +105,14 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-1-c2",
               heading: "隅と石数の真実",
-              body: "角は正しくは「[[隅]]（スミ）」と呼ぶ。4隅すべて取っても負けることはあり、隅の価値はもうひっくり返されない石を増やせるか次第。また勝敗を決めるのは「最終的な石数」であり、序盤〜中盤に多く取ると自分の置ける場所が減ってパスになり、相手に好き放題されて負ける。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "まず角は正しくは『[[隅]]（スミ）』って呼ぶ。4隅全部取っても負けることはあるし、価値は『もう返らない石をどれだけ増やせるか』次第だ。" },
+                { speaker: "shota", text: "でもさ、石が多いほうが勝ちなんだから、序盤からガンガン取ったほうが有利じゃないの？" },
+                { speaker: "teruaki", text: "この盤面を見てみろ。黒は石だらけだけど、下の『置ける場所』は0（パス）だぞ。" },
+                { speaker: "shota", text: "うわっ、黒めっちゃ多いのに1個も打てないじゃん！" },
+                { speaker: "teruaki", text: "勝負は『最後の石数』で決まる。序盤に取りすぎると動けなくなって、白に好き放題されて負けるんだよ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -123,7 +136,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-1-c3",
               heading: "辺・中辺・真ん中16マス",
-              body: "[[辺]]を取っても隣の隅を相手に取られると一気に相手のもう返らない石になり、しかも序盤から多く取りがちになるためガンガン辺を取るのはNG。むしろ相手に取らせた方が良いことも多く、辺の1つ内側に打つこと自体は悪くない。中央16マスから埋める必要もない。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "じゃあ端の列（[[辺]]）なら端っこだし安全でしょ？" },
+                { speaker: "teruaki", text: "試しに盤面の白 a1 をタップしてみろよ。" },
+                { speaker: "shota", text: "ぎゃあ！！ 黒が頑張って取った上辺4石が、一瞬で全部白になっちゃった！" },
+                { speaker: "teruaki", text: "だろ？ 隣の隅を取られたら辺ごと相手の石になる。むしろ辺は相手に取らせるくらいでいいし、真ん中16マスにこだわる必要もないんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -158,7 +177,14 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-2-c1",
               heading: "特徴①：序盤からたくさん取る",
-              body: "序盤〜中盤に大量に取って盤面を自分の色だらけにすると、終盤手前で自分の置ける場所が1〜2箇所しかなくなり、隅を取られて一気に逆転負けする。逆に相手が数石しか残っていなくても石が全部消えない限り逆転される。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "初心者が負けやすい特徴その1は『序盤から大量に取る』こと。この盤面、黒番でどこに打てるか見てみろ。" },
+                { speaker: "shota", text: "えっと…黒だらけなのに、打てるのが b2 の1箇所しかない！？" },
+                { speaker: "teruaki", text: "しかも b2 をタップして打ったら、次に白に左上の隅を取られる最悪の場所だ。" },
+                { speaker: "shota", text: "うわ、石はこんなに多いのに詰んでるじゃん…" },
+                { speaker: "teruaki", text: "相手が数石しかなくても、全部消さない限りここから余裕で逆転されるんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -185,7 +211,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-2-c2",
               heading: "特徴②：辺をやたらと取りたがる",
-              body: "辺に打てるとすぐ確保し、取り返されそうになるとさらに並べて占拠しがち。だが隅を取られると辺ごと相手の二度と返らない石にされる。また辺を確保すると別の手でも石を大量に返しがちになり（例：黒c6で一気に5石返ってしまう）、結局置ける場所が減る。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "特徴その2は『辺をやたらと取りたがる』こと。隅を取られると危ないだけじゃないんだ。" },
+                { speaker: "teruaki", text: "盤面の上辺を黒が確保してるせいで何が起きるか、黒 c6 をタップしてみろ。" },
+                { speaker: "shota", text: "うわっ、c6 に打っただけで一気に5石も返っちゃった！" },
+                { speaker: "teruaki", text: "そう。辺を押さえると別の手まで大量取りになっちまって、結局自分の置ける場所が減るんだよ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -212,7 +244,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-2-c3",
               heading: "序盤の全滅狙いは基本無理",
-              body: "大量に取って相手の石を全部消そうとしてもほとんど成功せず、逆に自分の置ける場所がなくなって負ける。対策は逆の「序盤は少なく取る」こと。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "でもさ、序盤からガンガン取って相手の石を全部消しちゃえば勝ちじゃね？" },
+                { speaker: "teruaki", text: "それが基本ムリなんだよ。相手も逃げるからまず決まらないし、失敗して自分の置ける場所がなくなって負ける。" },
+                { speaker: "shota", text: "じゃあどうすればいいんだよ〜！" },
+                { speaker: "teruaki", text: "答えは真逆。『序盤は少なく取る』ことだ。次の単元で実際に打ち比べてみようぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -236,7 +274,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-3-c1",
               heading: "実践のコツ",
-              body: "序盤は可能な限り1個だけ返すなど少なく取ることを意識する（例：黒c3は1石返し、黒b4は3石返し）。すると相手の石の層が分厚くなって相手の打てる場所が減り、こちらは中盤で石が少なくても打てる箇所数が圧倒的に多くなって楽に隅を取れる。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "序盤はなるべく1個だけ返すみたいに、少なく取るのを意識するんだ。" },
+                { speaker: "teruaki", text: "盤面の c3 と b4 をタップして、『← 戻る』で打ち比べてみろよ。" },
+                { speaker: "shota", text: "ほんとだ！ b4 は3石返るけど、c3 は1石だけで済むな！" },
+                { speaker: "teruaki", text: "c3 みたいに少なく取ると相手の石の層が分厚くなって、中盤にこっちの置ける場所が圧倒的に増えるんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -264,7 +308,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-3-c2",
               heading: "注意点と例外",
-              body: "「とりあえず」の第一歩であり、常に少なく取ればいいわけではない（大量取りでも好手の例外はあるし、1石返し徹底でも相手が内側の石だけを返すうまい打ち方を知っていると負ける）。ただ初心者の大量取りはほぼ悪手なので、まず少なく取る練習をし、同時に石が全部消されることには気をつける。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "なるほど！ じゃあ最初から最後までずっと1石返しだけ狙えば最強だな！" },
+                { speaker: "teruaki", text: "まあ待て、これは『とりあえずの第一歩』だ。大量取りでも好手の例外はあるし、うまい相手だと1石返しだけでは勝てない。" },
+                { speaker: "teruaki", text: "ただ初心者の大量取りはほぼ悪手だから、まずは少なく取る練習をして、石を全部消されないことだけ気をつけよう。" },
+                { speaker: "shota", text: "おっ、たしかに少なくしすぎて全部消されたらヤバいな！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -288,7 +338,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-4-c1",
               heading: "全滅＝全消し",
-              body: "途中で片方の石が0になると即敗北（[[全滅（全消し）]]）。序盤に少なく取る練習を始めると、大量取り型の相手に対して全滅の恐怖を感じやすい。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "輝明！ 少なく取る練習をしてたら、相手に全部消されて即負けしそうで怖いんだけど！" },
+                { speaker: "teruaki", text: "途中で自分の石が0になると即負けの『[[全滅（全消し）]]』だな。大量取り型の相手だと最初はビビりやすい。" },
+                { speaker: "shota", text: "だよな！？ どうやって防げばいいんだよ！" },
+                { speaker: "teruaki", text: "めっちゃ簡単な防ぎ方があるから、次の盤面でやってみようぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -304,7 +360,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-4-c2",
               heading: "対処法①：自分の石を貫通させる",
-              body: "打った結果できた自分の石の両端に相手の石がない状態（[[貫通]]）を作ると、相手が全部消すのに最低2手かかるため全滅しない（例：黒b4でb4〜e4を貫通させる）。連発は不要で、怖くなった時だけでOK。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "うわ、黒が e4 の1個だけじゃん！ ヤバいよこれ！" },
+                { speaker: "teruaki", text: "落ち着いて盤面の黒 b4 をタップしてみろ。" },
+                { speaker: "shota", text: "おっ、b4〜e4 が横一列に黒になった！ 両端に白石がないぞ！" },
+                { speaker: "teruaki", text: "これが『[[貫通]]』だ。両端に相手の石がない状態を作れば、相手は1手で全部消せなくなる。怖くなった時だけ使えばOKだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -331,7 +393,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-4-c3",
               heading: "対処法②：1辺だけ確保／③：2方向返し",
-              body: "辺の取り過ぎはNGだが、中盤に1辺だけ取っておけば消すのに最低2手かかるので全滅しにくい（ただしむき出しの3石返し等には注意）。また2方向返しで石を残すのも有効だが、乱用すると石が増えすぎるので危機感を感じた時だけ使い、安定したらまた少なく取る。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "貫通ができないときはどうすればいいの？" },
+                { speaker: "teruaki", text: "中盤なら『1辺だけ確保する』か『2方向返しで石を残す』のもアリだぞ。消すのに最低2手かかるから全滅しにくい。" },
+                { speaker: "shota", text: "じゃあ辺も2方向返しもバンバン使っていいんだな！" },
+                { speaker: "teruaki", text: "いや乱用すると石が増えすぎるからダメ！ あくまで『ヤバい！』って時だけ使って、落ち着いたらまた少なく取るんだぞ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -355,7 +423,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u1-5-c1",
               heading: "マインドセット",
-              body: "オセロは素質や頭の良さではなく「勝ち方（手筋）を知って実践で積み重ねること」で誰でも強くなれる。最初は勝てなくて当然なので、一つずつ手筋を身につけていこう。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "うーん、覚えることいっぱいで俺なんかでも強くなれるかなぁ…" },
+                { speaker: "teruaki", text: "大丈夫だって。オセロはセンスや頭の良さじゃなくて、『勝ち方（手筋）を知って実戦で積み重ねる』だけで誰でも強くなれる。" },
+                { speaker: "shota", text: "マジで？ 輝明も最初は弱かったの？" },
+                { speaker: "teruaki", text: "もちろん。最初は勝てなくて当たり前だから、1つずつ手筋を覚えていこうぜ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -475,7 +549,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-1-c1",
               heading: "考え方",
-              body: "「序盤は少なく取る」と同じ発想で、まずは1方向だけ返せる場所を探す。2方向・3方向と返す方向が増えるほど返す石が多くなりやすいため、迷ったら1方向返しがおすすめ。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "序盤は少なく取るのがいいのは分かったけど、毎回どれが少ないか探すのムズくない？" },
+                { speaker: "teruaki", text: "そこで便利なのが『1方向だけ返す手』を探すことなんだよ。" },
+                { speaker: "shota", text: "1方向だけ？ 2方向とか3方向にズバッと返せるほうが気持ちいいのに！" },
+                { speaker: "teruaki", text: "返す方向が増えるほど石も増えやすいからな。迷ったらまず1方向返しを選ぶのが鉄則だぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -491,7 +571,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-1-c2",
               heading: "比較盤面：1方向返し vs 2方向返し",
-              body: "白番で、f3は2方向・3石返しになるのに対し、g5は1方向・1石返しで済む。迷ったらまず1方向でコンパクトに返せる手を選ぼう。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "白番だぞ。盤面の f3 と g5 をタップして、『← 戻る』で打ち比べてみろよ。" },
+                { speaker: "shota", text: "おっ、f3 は2方向に3石も返るな！ g5 は1方向で1石だけか。" },
+                { speaker: "teruaki", text: "だろ？ f3 みたいに2方向返すと白石が一気に広がっちまう。迷ったら g5 みたいに1方向でコンパクトに返すんだ。" },
+                { speaker: "shota", text: "たしかに g5 のほうがスッキリして見えるわ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -519,7 +605,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-1-c3",
               heading: "例外",
-              body: "2方向・3方向返しが好手になる例外もあるが、初心者が打つ多方向返しは「たくさん取りたい」だけの悪手になりがち。まずは1方向だけ返す練習で慣れること。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "じゃあ2方向返しとか3方向返しは、一生打っちゃダメってこと？" },
+                { speaker: "teruaki", text: "いや、2方向・3方向返しが好手になる例外もちゃんとあるぞ。" },
+                { speaker: "teruaki", text: "ただ初心者のうちは『たくさん取りたい』だけの悪手になりがちだから、まずは1方向返しの癖をつけるのが近道だな。" },
+                { speaker: "shota", text: "オッケー！ まずは1方向返しを徹底してみるぜ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -543,7 +635,14 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-2-c1",
               heading: "最重要な呪文",
-              body: "「オセロは置ける場所の数（[[着手可能数]]）が多いほど有利！」初心者から有段者まで例外なく当てはまる大原則。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "翔太、オセロで一番大事な呪文を教えてやる。絶対覚えろよ。" },
+                { speaker: "shota", text: "おっ、必殺技か！？ なんだなんだ！" },
+                { speaker: "teruaki", text: "『オセロは置ける場所の数（[[着手可能数]]）が多いほど有利！』これだ。" },
+                { speaker: "shota", text: "石の数じゃなくて、置ける場所の数か！ 初心者からプロまで共通なの？" },
+                { speaker: "teruaki", text: "そう。有段者でも例外なく当てはまる大原則だぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -559,7 +658,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-2-c2",
               heading: "少なく取ったのに負ける理由",
-              body: "少なく取り続けていても、自分の石が相手の石を外側から取り囲む形（壁を作る形）になると、自分の置ける場所が減って隅の斜め隣など危険な場所にしか置けなくなり負ける（盤面では白が外側に壁を作ったせいで置ける場所が0、黒は圧倒的に多い）。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "なあ輝明、少なく取るようにしたのに負けるときがあるんだけど、なんで？" },
+                { speaker: "teruaki", text: "この盤面を見てみろよ。白は黒より石が少ないのに、下の『置ける場所』は白0で黒が大量だろ？" },
+                { speaker: "shota", text: "うわっホントだ！ 白が外側をぐるっと囲んじゃってるじゃん！" },
+                { speaker: "teruaki", text: "そう。少なく取っても自分の石で外側に壁を作ると、自分の置ける場所がなくなって負けるんだよ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -583,7 +688,14 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-2-c3",
               heading: "逆に囲まれる打ち方＝中割り",
-              body: "相手に外側から囲まれるように、すでにある石の内部を掘り進むように返す打ち方を「[[中割り]]」という。1石返しでも外側に壁を作るくらいなら、少し多めでも中割り（例：黒d6）する方が良いことが多い。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "じゃあ外側に壁を作らないようにするには、どう打てばいいんだよ？" },
+                { speaker: "teruaki", text: "逆に相手に外側から囲まれるように、石の内部を掘り進むんだ。これを『[[中割り]]』っていう。" },
+                { speaker: "teruaki", text: "盤面の黒 d6 をタップしてみろよ。内側の白だけをキレイに返せるだろ？" },
+                { speaker: "shota", text: "おおっ、2石返しだけど外側に全然はみ出ない！ これが中割りか！" },
+                { speaker: "teruaki", text: "1石返しでも外に壁を作るくらいなら、ちょっと多めでも中割りするほうが強いんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -618,7 +730,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-3-c1",
               heading: "中割りとは",
-              body: "返した石の周囲1マスがすべて石に囲まれている（内部の石だけを返す）手のこと。ドリルで壁の内部を掘り進むイメージ（例：黒d6）。逆に取った石の周りが空きマスだらけ（例：黒e7）だと、少なく取っても悪手になりやすい。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "中割りは『返した石のまわり1マスが全部石に囲まれてる手』のこと。ドリルで内部を掘るイメージだな。" },
+                { speaker: "teruaki", text: "盤面で d6 と e7 をタップして、『← 戻る』で打ち比べてみろよ。" },
+                { speaker: "shota", text: "e7 は1石しか返らないけど、返した石のまわりが空きマスだらけだな…" },
+                { speaker: "teruaki", text: "そう。d6 は2石返すけど全部内側に収まってる。e7 みたいに外側を返すと少なく取っても悪手になりやすいんだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -646,7 +764,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-3-c2",
               heading: "なぜ強力か・手数の変化",
-              body: "普通に打つと自分の石が増えて自分の置ける場所が減りやすいが、中割りをすると「自分の置ける場所が増え、相手の置ける場所が減る」ことが起きやすい。盤面でd6をタップして、打つ前後の置ける場所の数の変化を確かめてみよう。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "中割りが強いのは分かったけど、どれくらい有利になるの？" },
+                { speaker: "teruaki", text: "盤面下の『置ける場所 黒／白』の数字を見ながら、d6 をタップしてみろ。" },
+                { speaker: "shota", text: "うおっ！ 黒の置ける場所は減らずに、白の置ける場所がガクッと減ったぞ！" },
+                { speaker: "teruaki", text: "だろ？ 普通に打つと自分の手数が減りがちだけど、中割りなら『自分の手数を保って相手の手数を減らす』ことができるんだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -673,7 +797,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u2-3-c3",
               heading: "注意点とコツ",
-              body: "中割りしても相手の手数が少し増えるケースはある（100%ではない）が、自分の壁が分厚くなるのを防げる。実戦では打てる箇所数を毎回1つずつ数える必要はなく、イメージを掴んで癖にすればOK。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "よっしゃ、じゃあ毎回『置ける場所の数』を全部数えて中割りすれば無敵じゃん！" },
+                { speaker: "teruaki", text: "いや、実戦で1つずつ数える必要はないぞ。中割りしても相手の手数が少し増える例外もあるしな。" },
+                { speaker: "teruaki", text: "大事なのは『外側に分厚い壁を作らず、内側を掘るイメージ』を癖にすることだ。" },
+                { speaker: "shota", text: "なるほどな！ 次の練習問題で中割りを見つける目を鍛えてくるぜ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -1698,67 +1828,57 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-1-c1",
               heading: "導入",
-              body: "Step1初心者向けで中割りの基礎を学んだ。Step2でも中割りを続けるのは、「中割りっぽく見えて実は悪手」「たくさん石を取るのに好手」など奥深い打ち方があるから。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "よっしゃStep2初級編だ！ え、また中割り？ Step1でもう覚えたじゃん！" },
+                { speaker: "teruaki", text: "甘いな翔太。中割りには『中割りっぽく見えて実は悪手』とか『たくさん取るのに好手』みたいな奥深さがあるんだ。" },
+                { speaker: "shota", text: "マジかよ！ じゃあここをマスターすれば一気に強くなれるってこと？" },
+                { speaker: "teruaki", text: "そういうこと。初心者レベルから一段階レベルアップするぞ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "........",
-                "...WB...",
-                "...BW...",
-                "........",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
               highlights: null,
               highlightCoords: [],
-              focusText: "",
-              checks: [
-                { coord: "f5", player: BLACK, legal: true, flips: 1, liberty: 4 }
-              ]
+              focusText: ""
             },
             {
               id: "u4-1-c2",
               heading: "この章で学ぶ5タイプ",
               body: "",
-              bullets: [
-                "返した石の一部がむき出しになる、悪い中割り（地中を掘り進むモグラが途中で地表に顔を出すイメージ）",
-                "むき出しになっても好手となる中割り（少し先読みが必要になることが多い）",
-                "大量取りの中割り（5石取っても綺麗に内部を掘り進んでいれば好手になり得る）",
-                "2方向返し（3方向返し）の中割り（ただし多方向返すほど石が大きく増えるので盤面変化に注意）",
-                "開放度理論を用いた中割り（見た目ではなく数値で評価する考え方。ざっくり概念だけ押さえればOK）"
+              dialogues: [
+                { speaker: "teruaki", text: "このブロックで学ぶのは5タイプだ。①むき出しになる悪い中割り ②むき出しでもOKな例外 ③大量取りの中割り。" },
+                { speaker: "teruaki", text: "それに ④2〜3方向返しの中割り、⑤数値で考える開放度理論、の5つだな。" },
+                { speaker: "shota", text: "おお、大量取りの中割りとか2方向返しってカッコよさそう！ 開放度理論ってのは難しそうだけど…" },
+                { speaker: "teruaki", text: "開放度はざっくり概念だけ分かればOKだから安心しろ。順番に盤面で見ていこうぜ。" }
               ],
-              listType: "ol",
+              bullets: null,
+              listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "..BBBB..",
-                "..BWWB..",
-                "..BWWB..",
-                "..B.WW..",
-                "...W....",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["d6"] },
-              highlightCoords: ["黒d6"],
-              focusText: "注目: 黒d6（2方向・3石返しでも開放度0の中割り）",
-              checks: [
-                { coord: "d6", player: BLACK, legal: true, flips: 3, liberty: 0 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             },
             {
               id: "u4-1-c3",
               heading: "相手の視点・予告",
-              body: "「相手に中割りされてはいけない。」こちらが使う中割りは相手も狙ってくる。例：大量取りの中割りの局面で、もし黒番ならc4（d5だけ返す良い中割り）がある。白はe2で中割りすると同時にe6を白に変えることで、黒のc4を打てなくしている（Step3中級編「消去」で詳しく扱う）。今は「へぇーそうだったのか」くらいでOK。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "もう1つ大事な視点。『相手に中割りさせない』ってことだ。この白番、もし黒番なら c4 がキレイな中割りなんだよ。" },
+                { speaker: "teruaki", text: "試しに白 e2 をタップしてみろよ。" },
+                { speaker: "shota", text: "おっ、4石も返ったのにキレイな中割りだ！ あれ、しかも次の黒は c4 に打てなくなってる！？" },
+                { speaker: "teruaki", text: "e6 を白に変えたから黒の c4 が消えたんだ。Step3で『消去』として詳しくやるから、今は『へぇ〜すごい』くらいでOKだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -1795,22 +1915,20 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-2-c1",
               heading: "前提",
-              body: "相手の実力が上がると（例：ネット対人戦で近いレート帯になると）、相手も当然中割りを狙ってくる。だから相手に容易に中割りをされないよう考えて打つ必要がある。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "中割りっぽい手を見つけたら、迷わずバンバン打っちゃえばいいんだろ？" },
+                { speaker: "teruaki", text: "それがな、相手も強くなってくると当然中割りを狙ってくるんだよ。" },
+                { speaker: "teruaki", text: "だから『自分が打ったせいで相手に中割りで反撃されないか』を確認するのが超大事なんだ。" },
+                { speaker: "shota", text: "なるほど、自分の番だけじゃなくて相手の反撃も見ろってことか！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "..WWWW..",
-                "..WBBW..",
-                "..WBBW..",
-                "..BBBB..",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
               highlights: null,
               highlightCoords: [],
@@ -1819,7 +1937,14 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-2-c2",
               heading: "例1：黒b3の失敗と「返し戻し」",
-              body: "黒がb3で中割りしたつもりが、返した石の一部（右下d5）が左下側（c6側）にむき出しになり、白にc6で中割りの反撃を許した。このように自分の着手によって相手に中割りできる手を与えてしまうことを「[[返し戻し]]」（『現代オセロの最新理論』記載用語）とも言う。もしc6が埋まっていれば反撃を受けず黒b3は好手になる。",              bullets: null,
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "この盤面、黒 b3 が中割りっぽく見えるな！ タップしてみよっと。" },
+                { speaker: "teruaki", text: "あー、打ったな。返った d5 の左下、c6 が空いてるだろ？ 次の白で c6 をタップしてみろ。" },
+                { speaker: "shota", text: "うわっ！ 白に c6 でキレイな中割りやり返された！" },
+                { speaker: "teruaki", text: "これを『[[返し戻し]]』っていうんだ。返した石の一部がむき出しだと反撃を食らう。もし c6 が埋まってれば黒 b3 は好手だったのにな。" }
+              ],
+              bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
@@ -1847,7 +1972,13 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-2-c3",
               heading: "例2：f7 vs g6 の比較",
-              body: "f7は返したe6・d5の2石とも綺麗に囲まれており好手（まわりの空きマス0）。一方g6は返したf5・e4のうちe4がf3方向にむき出しになり、次の白がf3に打ててしまうため悪手。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "次は盤面で黒 f7 と黒 g6 を、『← 戻る』を使って打ち比べてみろ。" },
+                { speaker: "shota", text: "どっちも斜めに2石返す手じゃん。何が違うんだ？" },
+                { speaker: "teruaki", text: "g6 を打つと返った e4 が f3 側にむき出しになって、次の白に f3 で中割り反撃されるだろ？" },
+                { speaker: "shota", text: "ホントだ！ でも f7 なら返った e6・d5 がどっちも囲まれてて反撃されないな！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -1877,30 +2008,23 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-2-c4",
               heading: "まとめ：なぜ悪手か",
-              body: "自分が打つと石が増えて打てる場所が減るのに、相手に返し戻しを許すと相手はあまり自分の石を増やさずに反撃できる。打てる箇所数が多いほど有利なのに、相手へ打てる場所をわざわざ献上することになる。ただし「絶対にむき出しを作ってはいけない」わけではなく、例外を次単元で学ぶ。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "返し戻しを許すと、相手は石を増やさずに気持ちよく反撃できるから、わざわざ相手に打てる場所を献上してるのと同じなんだ。" },
+                { speaker: "shota", text: "うわ、それは絶対ダメだな！ じゃあむき出しになる手は100%打っちゃダメってこと？" },
+                { speaker: "teruaki", text: "いや、実は『むき出しでもOKな例外』もあるんだ。次の単元で見ていこうぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "...BW...",
-                "..BBWWW.",
-                "..BWBWB.",
-                "..BBWB..",
-                "...BB...",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["f7"], bad: ["g6"], threat: ["f3"] },
-              highlightCoords: ["好手: f7", "悪手: g6", "反撃: 白f3"],
-              focusText: "注目: f7とg6を打ち比べて白の着手可能数の差を確認",
-              checks: [
-                { coord: "f7", player: BLACK, legal: true, flips: 2, liberty: 0 },
-                { coord: "g6", player: BLACK, legal: true, flips: 2, liberty: 1 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             }
           ]
         },
@@ -1913,7 +2037,12 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-3-c1",
               heading: "例外①：むき出し部分に相手が打てない",
-              body: "d5はc6側がむき出しだが、d5〜f3がすべて黒で白が挟む石がないため、白はc6に打てない。すぐには反撃されず良い中割りになり得る。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "例外その1だ。この盤面で黒 b3 をタップしてみろ。さっきと同じで d5 が c6 側にむき出しになるよな？" },
+                { speaker: "shota", text: "おっ、でも次の白番を見てみると…白は c6 に打てないじゃん！" },
+                { speaker: "teruaki", text: "d5〜f3 が全部黒で、白が挟む石がないからな。すぐ反撃されないなら、むき出しでも良い中割りになり得るんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -1941,7 +2070,12 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-3-c2",
               heading: "ちょっと応用編：今はさらっと読みでOK",
-              body: "即座にc6へ打てない局面でも、白が別の手（例：中割りの好手g4）を打つことで次の番に白c6が可能になるパターンもある。このように別の手経由で反撃を作られるなら黒b3はあまり良くない。この局面では、白の好手g4は黒にとっても中割りなので先に黒がg4を取る方が正解。現段階では「すぐ相手が打てなければとりあえず打ってみよう」くらいの意識でOK。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "ちょっとだけ応用な。黒 b3 を打つとすぐには白 c6 に打てないけど、次に白が g4 を打つと…その次で白 c6 が打てるようになっちまう。" },
+                { speaker: "shota", text: "うわっ、1手あとで反撃ルートを作られちゃうのか！" },
+                { speaker: "teruaki", text: "だからこの局面は先に黒が g4 を取るのが正解。まあ今は『すぐ相手が打てなければとりあえず打ってみよう』くらいの意識でOKだぞ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: true,
@@ -1972,7 +2106,12 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-3-c3",
               heading: "例外②：元々相手が打てる場所だった",
-              body: "黒b3によってd5がc6側にむき出しになっても、b3を打つ前からすでに白はc6に打てていた。この場合、相手の手数が増えないので悪い手になりにくい（他の要素もあるので一概に好手とは限らないが、相手の手数を増やすよりは相対的に良い）。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "例外その2だ。この盤面で黒 b3 をタップすると、やっぱり白が c6 に打てるよな？" },
+                { speaker: "shota", text: "あれ、でもよく見たら黒 b3 を打つ前から、白は f6 を使って c6 に打ててたじゃん！" },
+                { speaker: "teruaki", text: "そう！ 元から相手が打てる場所なら相手の手数が増えないから、それほど悪い手にはなりにくいんだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -2001,322 +2140,22 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-3-c4",
               heading: "まとめ",
-              body: "①むき出し箇所に相手が打てないならとりあえずOK、②元々相手が打てる場所だったならそれほど悪くない。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "おっ、スッキリ整理できた！ むき出しでもOKなのは『①相手が打てないとき』『②元々打ててたとき』の2つだな！" },
+                { speaker: "teruaki", text: "完璧！ 相手の手数を新しく増やさなければ大丈夫って覚えておけばOKだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "..BBBB..",
-                ".BWBBW..",
-                ".BWWBB..",
-                "...WBB..",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["b3"], threat: ["c6"] },
-              highlightCoords: ["黒b3", "c6"],
-              focusText: "注目: 黒b3 → 白はc6に打てない",
-              checks: [
-                { coord: "b3", player: BLACK, legal: true, flips: 2, liberty: 1 },
-                { after: [{ coord: "b3", player: BLACK }], coord: "c6", player: WHITE, legal: false }
-              ]
-            }
-          ]
-        },
-        {
-          id: "unit-4-4",
-          code: "4-4",
-          title: "着手場所付近が、むき出しになる中割りの良し悪し",
-          sourceUrl: "https://bassy84.net/nakawari-nemotomukidasi.html",
-          cards: [
-            {
-              id: "u4-4-c1",
-              heading: "よくある疑問・形",
-              body: "オセロは「着手した石」と「返す石」がある。特に返した石のうち着手石の隣の石が着手方向にむき出しになる形は実戦でよく起きる。例：白b4でc4・d4を返し、c4が1つ上のb3側にむき出しになる。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                "..BBB...",
-                "..BBW...",
-                ".WWBWW..",
-                "........",
-                "........",
-                "........"
-              ],
-              moves: null,
-              highlights: { threat: ["b3"] },
-              highlightCoords: ["白b4", "返る石: c4・d4", "むき出し先: b3"],
-              focusText: "注目: 白b4（返る石: c4・d4 ／ むき出し先: b3）",
-              checks: [
-                { coord: "b4", player: WHITE, legal: true, flips: 2, liberty: 1 }
-              ]
-            },
-            {
-              id: "u4-4-c2",
-              heading: "良くない中割り",
-              body: "元々黒はb3に打てなかったのに、白b4で黒がb3に打てるようになり、しかも黒に中割りで反撃されるパターン。相手の手数を増やし、さらに好手を与えてしまうのでNG。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                "..BBB...",
-                "..BBW...",
-                ".WWBWW..",
-                "........",
-                "........",
-                "........"
-              ],
-              moves: null,
-              highlights: { bad: ["b4"], threat: ["b3"] },
-              highlightCoords: ["白b4", "黒b3"],
-              focusText: "注目: 白b4 → 反撃: 黒b3（開放度0の中割り）",
-              checks: [
-                { coord: "b4", player: WHITE, legal: true, flips: 2, liberty: 1 },
-                { coord: "b3", player: BLACK, legal: false },
-                { after: [{ coord: "b4", player: WHITE }], coord: "b3", player: BLACK, legal: true, flips: 1, liberty: 0 }
-              ]
-            },
-            {
-              id: "u4-4-c3",
-              heading: "良い中割り①：相手がすぐ打てない",
-              body: "同じ白b4でも、黒がすぐb3に打てない形なら相手の手数を増やさないので良い中割りになりやすい。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                "..BBB...",
-                "..BBW...",
-                ".WWWWB..",
-                "........",
-                "........",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["b4"], threat: ["b3"] },
-              highlightCoords: ["白b4", "b3"],
-              focusText: "注目: 白b4（黒はすぐb3に打てない）",
-              checks: [
-                { coord: "b4", player: WHITE, legal: true, flips: 2, liberty: 1 },
-                { after: [{ coord: "b4", player: WHITE }], coord: "b3", player: BLACK, legal: false }
-              ]
-            },
-            {
-              id: "u4-4-c4",
-              heading: "良い中割り②：打てるが相手にとって悪手",
-              body: "同じ白b4で黒がb3に打てるようになっても、黒b3がb列を丸々取る手になる場合。b列が黒一色だとa列の辺に黒から打てなくなり手数が減るため、黒b3は「打てるが悪手（価値の低い手）」。反撃にならないので白b4は良い手。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                "..BBB...",
-                "..BBW...",
-                ".WWWWB..",
-                ".WWWW...",
-                ".BW.....",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["b4"], threat: ["b3"] },
-              highlightCoords: ["白b4", "黒b3", "b列", "a列"],
-              focusText: "注目: 白b4 → 黒b3はb列3石取り（開放度9の壁作り悪手）",
-              checks: [
-                { coord: "b4", player: WHITE, legal: true, flips: 2, liberty: 1 },
-                { coord: "b3", player: BLACK, legal: false },
-                { after: [{ coord: "b4", player: WHITE }], coord: "b3", player: BLACK, legal: true, flips: 3, liberty: 9 }
-              ]
-            },
-            {
-              id: "u4-4-c5",
-              heading: "まとめ",
-              body: "着手石の隣がむき出しになっても、①相手に好手（中割り等）として打たれるならダメ、②相手が打てないならOK、③相手は打てるが大量に壁を作る悪手ならOK。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                "..BBB...",
-                "..BBW...",
-                ".WWBWW..",
-                "........",
-                "........",
-                "........"
-              ],
-              moves: null,
-              highlights: { bad: ["b4"], threat: ["b3"] },
-              highlightCoords: ["白b4", "b3"],
-              focusText: "注目: b3の反撃の質で白b4の良し悪しが決まる",
-              checks: [
-                { coord: "b4", player: WHITE, legal: true, flips: 2, liberty: 1 }
-              ]
-            }
-          ]
-        },
-        {
-          id: "unit-4-5",
-          code: "4-5",
-          title: "大量取りの中割り",
-          sourceUrl: "https://bassy84.net/othello-nakawari-tairyou.html",
-          cards: [
-            {
-              id: "u4-5-c1",
-              heading: "原則と例外",
-              body: "初心者の大量取りは手当たり次第で自分の石が増えすぎ、中盤以降に打てる場所がなくなり逆転負けしやすい。しかし「中割りを利用した大量取り」なら好手になり得る。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "....BBB.",
-                "...BBWW.",
-                "..BBWWB.",
-                "..BWWB..",
-                "...BB...",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["c7"] },
-              highlightCoords: ["黒c7"],
-              focusText: "注目: 黒c7（3石返しでも内側を掘る中割り）",
-              checks: [
-                { coord: "c7", player: BLACK, legal: true, flips: 3, liberty: 0 }
-              ]
-            },
-            {
-              id: "u4-5-c2",
-              heading: "好手の例：黒c7",
-              body: "黒c7（右上方向にd6・e5・f4の3石返し）。多く取っても、返した石がすべて内側できれいに囲まれていれば（まわりの空きマス0）好手になることが結構ある。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "....BBB.",
-                "...BBWW.",
-                "..BBWWB.",
-                "..BWWB..",
-                "...BB...",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["c7"] },
-              highlightCoords: ["黒c7"],
-              focusText: "注目: 黒c7（右上方向に3石返し・開放度0）",
-              checks: [
-                { coord: "c7", player: BLACK, legal: true, flips: 3, liberty: 0 }
-              ]
-            },
-            {
-              id: "u4-5-c3",
-              heading: "比較：初心者のNG大量取り",
-              body: "同じ3石返しでも、黒h5でe5・f5・g5を返すように返した石の周囲がたくさん空いている手（開放度14）は、中割りではなく相手の打てる数を増やすだけの悪手。打ってはいけない。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "........",
-                "..BBB...",
-                "..BBWWW.",
-                "..BB....",
-                "........",
-                "........"
-              ],
-              moves: null,
-              highlights: { bad: ["h5"] },
-              highlightCoords: ["黒h5", "e5", "f5", "g5"],
-              focusText: "注目: 黒h5（返る石: e5・f5・g5 ／ 開放度14の大悪手）",
-              checks: [
-                { coord: "h5", player: BLACK, legal: true, flips: 3, liberty: 14 }
-              ]
-            },
-            {
-              id: "u4-5-c4",
-              heading: "一部むき出しの例：白f7",
-              body: "白f7（返る石: e6・d5・c4 の3石返し）。c4がb5側にむき出しだが、黒はb5に打てないため白f7自体は悪くない手。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                ".WWW....",
-                ".BBBW...",
-                "..BBBW..",
-                "..WWBW..",
-                "...WW...",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["f7"], threat: ["b5"] },
-              highlightCoords: ["白f7", "返る石: e6・d5・c4", "むき出し先: b5"],
-              focusText: "注目: 白f7（返る石: e6・d5・c4 ／ むき出し先: b5）",
-              checks: [
-                { coord: "f7", player: WHITE, legal: true, flips: 3, liberty: 1 },
-                { after: [{ coord: "f7", player: WHITE }], coord: "b5", player: BLACK, legal: false }
-              ]
-            },
-            {
-              id: "u4-5-c5",
-              heading: "注意点",
-              body: "中割りでも何度も大量取りを連発し過ぎるのは良くない。石の壁が分厚くなり、自分の打てる箇所数がどんどん減ってしまう（そもそも好手の大量中割り自体が減ってくる）。",
-              bullets: null,
-              listType: null,
-              collapsible: false,
-              collapsibleTitle: null,
-              turn: BLACK,
-              board: [
-                "........",
-                "........",
-                "....BBB.",
-                "...BBWW.",
-                "..BBWWB.",
-                "..BWWB..",
-                "...BB...",
-                "........"
-              ],
-              moves: null,
-              highlights: { good: ["c7"] },
-              highlightCoords: ["黒c7"],
-              focusText: "注目: 大量取り中割りは有効だが連発し過ぎに注意",
-              checks: [
-                { coord: "c7", player: BLACK, legal: true, flips: 3, liberty: 0 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             }
           ]
         },
@@ -2329,34 +2168,33 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-6-c1",
               heading: "考え方",
-              body: "Step1では1方向返しを基本としたが、2方向・3方向返しでも「返した石が囲まれていれば」好手になり得る。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "そういえばStep1では『まず1方向返し』って習ったけど、2方向・3方向返しの中割りもあるの？" },
+                { speaker: "teruaki", text: "あるぞ。2方向でも3方向でも、『返した石がちゃんと囲まれていれば』立派な好手になり得るんだ。" },
+                { speaker: "shota", text: "へぇ〜！ 実際の盤面で見てみたい！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                ".BBW....",
-                ".WBBW...",
-                "..BWB...",
-                ".WWB....",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["b5"] },
-              highlightCoords: ["白b5"],
-              focusText: "注目: 白b5（2方向返しでも開放度0）",
-              checks: [
-                { coord: "b5", player: WHITE, legal: true, flips: 2, liberty: 0 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             },
             {
               id: "u4-6-c2",
               heading: "2方向返しの例：白b5",
-              body: "白b5（返る石: c4・c5 の2石）。2方向ともきれいに囲まれており（まわりの空きマス0）、1方向の中割りと同じく好手になりやすい。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "白番だ。盤面の白 b5 をタップしてみろよ。" },
+                { speaker: "shota", text: "おおっ、右上と右の2方向で c4・c5 の2石が返った！ しかもどっちも完全に囲まれてる！" },
+                { speaker: "teruaki", text: "だろ？ こうやって2方向とも空きマスに触れなければ、1方向の中割りと同じく超いい手になるんだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -2383,7 +2221,12 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-6-c3",
               heading: "2方向返し＋大量取りの例",
-              body: "黒e7で上方向: e6・e5・e4、左上方向: d6・c5・b4（計6石返し）。返した石はほぼ囲まれている。厳密にはe6がf7方向にむき出しだが、白f7はf列を大量に取って外側にむき出しになる悪手なのでほぼ気にならない（白d8のような手には黒f8で対応可能）。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "次はちょっと豪快な例。黒 e7 をタップしてみろ。" },
+                { speaker: "shota", text: "うおっ、上と左上に合計6石も返った！ でも e6 が f7 側にむき出しじゃない？" },
+                { speaker: "teruaki", text: "次の白で f7 を打ってみろ。f列を大量に取って外側に壁を作る悪手になるだろ？ だから怖がらずに黒 e7 を打ってOKなんだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -2411,7 +2254,12 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-6-c4",
               heading: "3方向返しの例：黒e7",
-              body: "黒e7（返る石: d6・e6・f6 の3石）。e6はf7方向、f6はf7・g7方向にむき出しだが、白f7は良いとは言えない手、g7はX打ち（悪手）なので反撃の心配はしなくて大丈夫。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "さらに3方向返しの例だ。黒 e7 をタップしてみろ。" },
+                { speaker: "shota", text: "d6・e6・f6 の3方向が返ったな。あれ、白に g7 とか打たれない？" },
+                { speaker: "teruaki", text: "g7 はX打ちの大悪手だし、f7 も微妙な手だから反撃の心配はいらないぞ。こういう3方向中割りもアリなんだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -2439,29 +2287,23 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-6-c5",
               heading: "注意点",
-              body: "1方向＜2方向＜3方向と返す方向が増えるほど基本的には悪手になりやすい。1方向返しと2方向返しの両方打てるなら、例外もあるがまず1方向から検討すること。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "ただし基本は『1方向 ＜ 2方向 ＜ 3方向』と方向が増えるほど悪手になりやすいからな。" },
+                { speaker: "shota", text: "1方向返しと2方向返しの両方があるなら、まずは1方向から考えろってことだな！" },
+                { speaker: "teruaki", text: "その通り！ 迷ったら1方向ベース、それで良い2〜3方向を見つけたら使う感じだ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "........",
-                ".BBW....",
-                ".WBBW...",
-                "..BWB...",
-                ".WWB....",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["b5"] },
-              highlightCoords: ["白b5"],
-              focusText: "注目: まず1方向返しの中割りから検討する",
-              checks: [
-                { coord: "b5", player: WHITE, legal: true, flips: 2, liberty: 0 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             }
           ]
         },
@@ -2474,36 +2316,33 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-7-c1",
               heading: "位置づけ",
-              body: "返した石の「囲まれている／むき出し」を見た目ではなく数値で判断する理系的な考え方。慣れれば計算せず一瞬で分かるようになるので、参考程度・検証用に押さえればOK（実戦で毎回数える必要はない）。",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "うわっ、『開放度理論』とか急に数学っぽくてムズそう…" },
+                { speaker: "teruaki", text: "ビビるなって！ 返した石が『囲まれてる／むき出し』を数字で見るだけの理系っぽい考え方だよ。" },
+                { speaker: "teruaki", text: "慣れれば一瞬で分かるようになるし、実戦で毎回数える必要はない。検証用の目安として知っとくだけでOKだぜ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
               collapsibleTitle: null,
-              turn: WHITE,
-              board: [
-                "........",
-                "..BB....",
-                ".BBBB...",
-                ".BBBBBW.",
-                ".BWWWBW.",
-                "........",
-                "........",
-                "........"
-              ],
+              noBoard: true,
+              turn: null,
+              board: null,
               moves: null,
-              highlights: { good: ["f3"] },
-              highlightCoords: ["白f3（開放度0）", "白e2（開放度3）", "白c1（開放度12）"],
-              focusText: "注目: 盤面上の開放度バッジ（f3:0 ／ e2:3 ／ c1:12）",
-              checks: [
-                { coord: "f3", player: WHITE, legal: true, flips: 1, liberty: 0 },
-                { coord: "e2", player: WHITE, legal: true, flips: 2, liberty: 3 },
-                { coord: "c1", player: WHITE, legal: true, flips: 6, liberty: 12 }
-              ]
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
             },
             {
               id: "u4-7-c2",
               heading: "求め方",
-              body: "着手によって返した石を1つずつ見て、各石の周囲1マス（8方向）にある空きマスの数を数え、すべて合計した値が「[[開放度]]」。最小は0（＝きれいに囲まれている）で、数値が小さいほど好手になりやすく、大きいほど相手に手数を渡す悪手になりやすい。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "盤面のマスに数字（バッジ）が出てるだろ？ これが『[[開放度]]』だ。" },
+                { speaker: "shota", text: "f3 が 0 で、e2 が 3 で、c1 が 12 って書いてあるな。どうやって計算してるの？" },
+                { speaker: "teruaki", text: "返した石のまわり8マスにある空きマスの数を全部足した合計だ。0に近いほど好手、大きいほど相手に手数を渡す悪手になりやすいぞ。" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,
@@ -2533,11 +2372,13 @@ const STEP2_CURRICULUM = {
               id: "u4-7-c3",
               heading: "具体例①・②の比較：白番",
               body: "",
-              bullets: [
-                "① f3：返した石は e4 の1石のみ。e4の周囲の空き＝0 → 開放度 0（最小・最善。きれいに囲まれている）",
-                "② e2：返した石は e3・e4 の2石。e3＝2、e4＝1 → 2＋1＝開放度 3"
+              dialogues: [
+                { speaker: "teruaki", text: "盤面で白 f3 と白 e2 を、『← 戻る』で打ち比べてみろ。" },
+                { speaker: "shota", text: "f3 は e4 の1石だけ返して、e4 のまわりは空き0だから開放度 0 か！" },
+                { speaker: "teruaki", text: "そう。e2 は e3・e4 の2石を返して、e3 の空きが2、e4 の空きが1で合計『開放度 3』。だから f3 のほうが断然キレイな中割りなんだ。" }
               ],
-              listType: "ul",
+              bullets: null,
+              listType: null,
               collapsible: false,
               collapsibleTitle: null,
               turn: WHITE,
@@ -2563,7 +2404,291 @@ const STEP2_CURRICULUM = {
             {
               id: "u4-7-c4",
               heading: "具体例③：初心者の大量取り c1",
-              body: "返す石は c2・c3・c4・d2・e3・f4 の6石。周囲の空きは c2:3、c3:1、c4:0、d2:3、e3:3、f4:2 → 合計 開放度 12。返した白石の周りが空きだらけで黒の手数が激増し、自分が不利になる。",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "最後にヤバい例。白 c1 をタップしてみろよ。" },
+                { speaker: "shota", text: "ぎゃあ！ 6石も返って『開放度 12』！？ 下の『置ける場所』も黒がめっちゃ増えた！" },
+                { speaker: "teruaki", text: "返した白石のまわりが空きだらけだからな。数字で見ると、初心者の大量取りがどれだけ危険か一発で分かるだろ？" },
+                { speaker: "shota", text: "よく分かった！ 次の実践問題10問で中割りマスターしてくるぜ！" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: WHITE,
+              board: [
+                "........",
+                "..BB....",
+                ".BBBB...",
+                ".BBBBBW.",
+                ".BWWWBW.",
+                "........",
+                "........",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["f3"], bad: ["c1"] },
+              highlightCoords: ["白c1", "c2", "c3", "c4", "d2", "e3", "f4"],
+              focusText: "注目: 白c1（返る石: c2・c3・c4・d2・e3・f4 ／ 開放度12）",
+              checks: [
+                { coord: "f3", player: WHITE, legal: true, flips: 1, liberty: 0 },
+                { coord: "c1", player: WHITE, legal: true, flips: 6, liberty: 12 }
+              ]
+            }
+          ]
+        },
+        {
+          id: "unit-4-6",
+          code: "4-6",
+          title: "2方向返し（3方向返し）の中割り",
+          sourceUrl: "https://bassy84.net/othello-2houkounakawari.html",
+          cards: [
+            {
+              id: "u4-6-c1",
+              heading: "考え方",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "そういえばStep1では『まず1方向返し』って習ったけど、2方向・3方向返しの中割りもあるの？" },
+                { speaker: "teruaki", text: "あるぞ。2方向でも3方向でも、『返した石がちゃんと囲まれていれば』立派な好手になり得るんだ。" },
+                { speaker: "shota", text: "へぇ〜！ 実際の盤面で見てみたい！" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u4-6-c2",
+              heading: "2方向返しの例：白b5",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "白番だ。盤面の白 b5 をタップしてみろよ。" },
+                { speaker: "shota", text: "おおっ、右上と右の2方向で c4・c5 の2石が返った！ しかもどっちも完全に囲まれてる！" },
+                { speaker: "teruaki", text: "だろ？ こうやって2方向とも空きマスに触れなければ、1方向の中割りと同じく超いい手になるんだぜ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: WHITE,
+              board: [
+                "........",
+                "........",
+                ".BBW....",
+                ".WBBW...",
+                "..BWB...",
+                ".WWB....",
+                "........",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["b5"] },
+              highlightCoords: ["白b5", "返る石: c4・c5"],
+              focusText: "注目: 白b5（返る石: c4・c5 ／ 開放度0）",
+              checks: [
+                { coord: "b5", player: WHITE, legal: true, flips: 2, liberty: 0 }
+              ]
+            },
+            {
+              id: "u4-6-c3",
+              heading: "2方向返し＋大量取りの例",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "次はちょっと豪快な例。黒 e7 をタップしてみろ。" },
+                { speaker: "shota", text: "うおっ、上と左上に合計6石も返った！ でも e6 が f7 側にむき出しじゃない？" },
+                { speaker: "teruaki", text: "次の白で f7 を打ってみろ。f列を大量に取って外側に壁を作る悪手になるだろ？ だから怖がらずに黒 e7 を打ってOKなんだ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                "........",
+                "........",
+                "BBBBBW..",
+                "BWBBWB..",
+                "BBWBWB..",
+                ".BBWWB..",
+                "..BB....",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["e7"], threat: ["f7"] },
+              highlightCoords: ["黒e7", "上方向: e6・e5・e4", "左上方向: d6・c5・b4"],
+              focusText: "注目: 黒e7（上: e6・e5・e4 ／ 左上: d6・c5・b4）",
+              checks: [
+                { coord: "e7", player: BLACK, legal: true, flips: 6, liberty: 1 },
+                { after: [{ coord: "e7", player: BLACK }], coord: "f7", player: WHITE, legal: true, flips: 3, liberty: 9 }
+              ]
+            },
+            {
+              id: "u4-6-c4",
+              heading: "3方向返しの例：黒e7",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "さらに3方向返しの例だ。黒 e7 をタップしてみろ。" },
+                { speaker: "shota", text: "d6・e6・f6 の3方向が返ったな。あれ、白に g7 とか打たれない？" },
+                { speaker: "teruaki", text: "g7 はX打ちの大悪手だし、f7 も微妙な手だから反撃の心配はいらないぞ。こういう3方向中割りもアリなんだ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                "........",
+                "........",
+                "........",
+                "..BWWW..",
+                "..BBBBB.",
+                "..BWWWB.",
+                "..BB....",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["e7"], threat: ["g7"] },
+              highlightCoords: ["黒e7", "返る石: d6・e6・f6"],
+              focusText: "注目: 黒e7（返る石: d6・e6・f6 ／ g7はX打ち）",
+              checks: [
+                { coord: "e7", player: BLACK, legal: true, flips: 3, liberty: 3 },
+                { after: [{ coord: "e7", player: BLACK }], coord: "g7", player: WHITE, legal: true }
+              ]
+            },
+            {
+              id: "u4-6-c5",
+              heading: "注意点",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "ただし基本は『1方向 ＜ 2方向 ＜ 3方向』と方向が増えるほど悪手になりやすいからな。" },
+                { speaker: "shota", text: "1方向返しと2方向返しの両方があるなら、まずは1方向から考えろってことだな！" },
+                { speaker: "teruaki", text: "その通り！ 迷ったら1方向ベース、それで良い2〜3方向を見つけたら使う感じだ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            }
+          ]
+        },
+        {
+          id: "unit-4-7",
+          code: "4-7",
+          title: "中割りを数値化して考える「開放度理論」",
+          sourceUrl: "https://bassy84.net/othello-kaihoudo.html",
+          cards: [
+            {
+              id: "u4-7-c1",
+              heading: "位置づけ",
+              body: "",
+              dialogues: [
+                { speaker: "shota", text: "うわっ、『開放度理論』とか急に数学っぽくてムズそう…" },
+                { speaker: "teruaki", text: "ビビるなって！ 返した石が『囲まれてる／むき出し』を数字で見るだけの理系っぽい考え方だよ。" },
+                { speaker: "teruaki", text: "慣れれば一瞬で分かるようになるし、実戦で毎回数える必要はない。検証用の目安として知っとくだけでOKだぜ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u4-7-c2",
+              heading: "求め方",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "盤面のマスに数字（バッジ）が出てるだろ？ これが『[[開放度]]』だ。" },
+                { speaker: "shota", text: "f3 が 0 で、e2 が 3 で、c1 が 12 って書いてあるな。どうやって計算してるの？" },
+                { speaker: "teruaki", text: "返した石のまわり8マスにある空きマスの数を全部足した合計だ。0に近いほど好手、大きいほど相手に手数を渡す悪手になりやすいぞ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: WHITE,
+              board: [
+                "........",
+                "..BB....",
+                ".BBBB...",
+                ".BBBBBW.",
+                ".BWWWBW.",
+                "........",
+                "........",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["f3"], bad: ["c1"] },
+              highlightCoords: ["白f3", "白e2", "白c1"],
+              focusText: "注目: 返した石ごとの空きマス数を合計する",
+              checks: [
+                { coord: "f3", player: WHITE, legal: true, flips: 1, liberty: 0 },
+                { coord: "e2", player: WHITE, legal: true, flips: 2, liberty: 3 },
+                { coord: "c1", player: WHITE, legal: true, flips: 6, liberty: 12 }
+              ]
+            },
+            {
+              id: "u4-7-c3",
+              heading: "具体例①・②の比較：白番",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "盤面で白 f3 と白 e2 を、『← 戻る』で打ち比べてみろ。" },
+                { speaker: "shota", text: "f3 は e4 の1石だけ返して、e4 のまわりは空き0だから開放度 0 か！" },
+                { speaker: "teruaki", text: "そう。e2 は e3・e4 の2石を返して、e3 の空きが2、e4 の空きが1で合計『開放度 3』。だから f3 のほうが断然キレイな中割りなんだ。" }
+              ],
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: WHITE,
+              board: [
+                "........",
+                "..BB....",
+                ".BBBB...",
+                ".BBBBBW.",
+                ".BWWWBW.",
+                "........",
+                "........",
+                "........"
+              ],
+              moves: null,
+              highlights: { good: ["f3"], bad: ["e2"] },
+              highlightCoords: ["白f3（e4）", "白e2（e3・e4）"],
+              focusText: "注目: 白f3（返る石: e4） vs 白e2（返る石: e3・e4）",
+              checks: [
+                { coord: "f3", player: WHITE, legal: true, flips: 1, liberty: 0 },
+                { coord: "e2", player: WHITE, legal: true, flips: 2, liberty: 3 }
+              ]
+            },
+            {
+              id: "u4-7-c4",
+              heading: "具体例③：初心者の大量取り c1",
+              body: "",
+              dialogues: [
+                { speaker: "teruaki", text: "最後にヤバい例。白 c1 をタップしてみろよ。" },
+                { speaker: "shota", text: "ぎゃあ！ 6石も返って『開放度 12』！？ 下の『置ける場所』も黒がめっちゃ増えた！" },
+                { speaker: "teruaki", text: "返した白石のまわりが空きだらけだからな。数字で見ると、初心者の大量取りがどれだけ危険か一発で分かるだろ？" },
+                { speaker: "shota", text: "よく分かった！ 次の実践問題10問で中割りマスターしてくるぜ！" }
+              ],
               bullets: null,
               listType: null,
               collapsible: false,

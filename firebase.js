@@ -81,9 +81,12 @@ const CloudSync = {
       }
       if (this.user && this.isAvailable()) {
         this.setSyncState("syncing");
-        this.syncOnSignIn(this.user);
+        this.syncOnSignIn(this.user).then(() => {
+          if (typeof FriendService !== "undefined") FriendService.onAuthReady(this.user);
+        });
       } else {
         this.renderUI();
+        if (typeof FriendService !== "undefined") FriendService.renderAll();
       }
     });
 
@@ -91,7 +94,15 @@ const CloudSync = {
       this.clearSaveTimer();
       this.setSyncState("offline");
       this.renderUI();
+      if (typeof FriendService !== "undefined") {
+        FriendService.stopListeners();
+        FriendService.renderAll();
+      }
     });
+
+    if (typeof FriendService !== "undefined") {
+      FriendService.init();
+    }
 
     if (this.isFileProtocol() || !this.hasFirebaseSdk()) {
       this.sdkReady = false;
@@ -404,23 +415,34 @@ const CloudSync = {
       this.friendCode = "";
       this.setSyncState(this.isAvailable() ? "idle" : "offline");
       this.renderUI();
+      if (typeof FriendService !== "undefined") {
+        FriendService.onAuthReady(null);
+      }
       return;
     }
 
     if (!this.isAvailable()) {
       this.setSyncState("offline");
       this.renderUI();
+      if (typeof FriendService !== "undefined") {
+        FriendService.onAuthReady(null);
+      }
       return;
     }
 
     await this.syncOnSignIn(user);
+    if (typeof FriendService !== "undefined") {
+      FriendService.onAuthReady(user);
+    }
   },
 
   /* ---------- ローカルデータの収集 ---------- */
   collectLocalData() {
     const profile = (typeof ProfileApp !== "undefined")
       ? {
-          name: ProfileApp.sanitizeName(ProfileApp.state.name),
+          name: (typeof ProfileApp.getRawName === "function")
+            ? ProfileApp.getRawName()
+            : ProfileApp.sanitizeName(ProfileApp.state.name),
           bio: ProfileApp.sanitizeBio(ProfileApp.state.bio, true),
           avatar: ProfileApp.getOutgoingAvatar()
         }
@@ -1154,5 +1176,855 @@ const CloudSync = {
       const logoutBtn = document.getElementById("btn-cloud-logout");
       if (logoutBtn) logoutBtn.disabled = this.isBusy;
     }
+  }
+};
+
+/* ============================================================================
+7. FRIEND & DIRECT MATCH INVITE SERVICE（フレンド管理・戦績閲覧・直接招待）
+   ============================================================================ */
+
+const FriendService = {
+  INVITE_EXPIRE_MS: 10 * 60 * 1000, // 招待の有効期限：10分
+
+  initialized: false,
+  busy: false,
+  friendsMap: new Map(), // uid -> friendObj
+  incomingRequests: [],
+  incomingInvites: [],
+  outgoingInvite: null,  // { id, toUid, toName, roomCode }
+  expandedFriendUid: null,
+
+  unsubFriends: null,
+  unsubRequests: null,
+  unsubIncomingInvites: null,
+  unsubOutgoingInvite: null,
+
+  init() {
+    if (this.initialized) return;
+    this.initialized = true;
+
+    const sendBtn = document.getElementById("btn-friend-send");
+    const codeInput = document.getElementById("friend-code-input");
+    const acceptBtn = document.getElementById("btn-invite-banner-accept");
+    const declineBtn = document.getElementById("btn-invite-banner-decline");
+
+    if (sendBtn) sendBtn.addEventListener("click", () => this.sendFriendRequest());
+    if (codeInput) {
+      codeInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this.sendFriendRequest();
+        }
+      });
+    }
+    if (acceptBtn) {
+      acceptBtn.addEventListener("click", () => {
+        const inv = this.getActiveIncomingInvite();
+        if (inv) this.acceptIncomingInvite(inv);
+      });
+    }
+    if (declineBtn) {
+      declineBtn.addEventListener("click", () => {
+        const inv = this.getActiveIncomingInvite();
+        if (inv) this.declineIncomingInvite(inv);
+      });
+    }
+
+    this.renderAll();
+  },
+
+  isAvailable() {
+    return typeof CloudSync !== "undefined" && CloudSync.isLoggedIn();
+  },
+
+  stopListeners() {
+    if (typeof this.unsubFriends === "function") {
+      try { this.unsubFriends(); } catch (e) {}
+      this.unsubFriends = null;
+    }
+    if (typeof this.unsubRequests === "function") {
+      try { this.unsubRequests(); } catch (e) {}
+      this.unsubRequests = null;
+    }
+    if (typeof this.unsubIncomingInvites === "function") {
+      try { this.unsubIncomingInvites(); } catch (e) {}
+      this.unsubIncomingInvites = null;
+    }
+    if (typeof this.unsubOutgoingInvite === "function") {
+      try { this.unsubOutgoingInvite(); } catch (e) {}
+      this.unsubOutgoingInvite = null;
+    }
+  },
+
+  resetState() {
+    this.friendsMap = new Map();
+    this.incomingRequests = [];
+    this.incomingInvites = [];
+    this.outgoingInvite = null;
+    this.expandedFriendUid = null;
+  },
+
+  onAuthReady(user) {
+    this.stopListeners();
+    if (!user || !this.isAvailable()) {
+      this.resetState();
+      this.renderAll();
+      return;
+    }
+
+    this.startFriendsListener(user.uid);
+    this.startRequestsListener(user.uid);
+    this.startIncomingInvitesListener(user.uid);
+    this.renderAll();
+  },
+
+  /* ---------- リアルタイム購読 ---------- */
+  startFriendsListener(uid) {
+    try {
+      this.unsubFriends = CloudSync.db
+        .collection("users")
+        .doc(uid)
+        .collection("friends")
+        .onSnapshot(async snap => {
+          const uids = [];
+          snap.forEach(doc => uids.push(doc.id));
+
+          // 削除されたフレンドを除去
+          const uidSet = new Set(uids);
+          Array.from(this.friendsMap.keys()).forEach(k => {
+            if (!uidSet.has(k)) this.friendsMap.delete(k);
+          });
+          if (this.expandedFriendUid && !uidSet.has(this.expandedFriendUid)) {
+            this.expandedFriendUid = null;
+          }
+
+          await Promise.all(uids.map(fid => this.fetchFriendProfile(fid)));
+          this.renderFriendList();
+        }, () => {
+          // 購読エラー時は既存表示を維持
+        });
+    } catch (e) {
+      // 初期化失敗時は静かに継続
+    }
+  },
+
+  formatOtherName(rawName) {
+    if (typeof ProfileApp !== "undefined" && typeof ProfileApp.formatOtherPlayerName === "function") {
+      return ProfileApp.formatOtherPlayerName(rawName);
+    }
+    const cleaned = (typeof ProfileApp !== "undefined" && typeof ProfileApp.sanitizeName === "function")
+      ? ProfileApp.sanitizeName(rawName)
+      : String(rawName || "").trim().slice(0, 12);
+    if (!cleaned || cleaned === "あなた" || (typeof isNgPlayerName === "function" && isNgPlayerName(cleaned))) {
+      return "相手";
+    }
+    return cleaned;
+  },
+
+  async fetchFriendProfile(friendUid) {
+    if (!this.isAvailable() || !friendUid) return;
+    try {
+      const snap = await CloudSync.db.collection("users").doc(friendUid).get();
+      if (!snap.exists) {
+        this.friendsMap.set(friendUid, {
+          uid: friendUid,
+          friendCode: "",
+          name: "相手",
+          bio: "",
+          avatar: ProfileApp.DEFAULT_PEER_AVATAR,
+          progress: { completedUnits: [], completedQuestions: [] },
+          records: { levels: CloudSync.normalizeRecordLevels(null) },
+          updatedAt: 0
+        });
+        return;
+      }
+
+      const d = snap.data() || {};
+      const prof = d.profile && typeof d.profile === "object" ? d.profile : {};
+      const safeName = this.formatOtherName(prof.name);
+      const rawBio = ProfileApp.sanitizeBio(prof.bio, true);
+      const safeBio = (rawBio && !isNgPlayerName(rawBio)) ? rawBio : "";
+      const safeAvatar = ProfileApp.sanitizeRemoteAvatar(prof.avatar);
+
+      this.friendsMap.set(friendUid, {
+        uid: friendUid,
+        friendCode: typeof d.friendCode === "string" ? d.friendCode : "",
+        name: safeName,
+        bio: safeBio,
+        avatar: safeAvatar,
+        progress: {
+          completedUnits: CloudSync.sanitizeStringArray(d.progress && d.progress.completedUnits),
+          completedQuestions: CloudSync.sanitizeStringArray(d.progress && d.progress.completedQuestions)
+        },
+        records: {
+          levels: CloudSync.normalizeRecordLevels(d.records && d.records.levels)
+        },
+        updatedAt: Number(d.updatedAt) || 0
+      });
+    } catch (e) {
+      // 個別取得失敗時は無視
+    }
+  },
+
+  startRequestsListener(uid) {
+    try {
+      this.unsubRequests = CloudSync.db
+        .collection("friendRequests")
+        .where("toUid", "==", uid)
+        .onSnapshot(snap => {
+          const list = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.status !== "pending") return;
+            list.push({
+              id: doc.id,
+              fromUid: d.fromUid || "",
+              toUid: d.toUid || uid,
+              fromProfile: d.fromProfile && typeof d.fromProfile === "object" ? d.fromProfile : {},
+              createdAt: Number(d.createdAt) || 0
+            });
+          });
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          this.incomingRequests = list;
+          this.renderRequests();
+        }, () => {
+          // 購読エラー時は静かに継続
+        });
+    } catch (e) {}
+  },
+
+  startIncomingInvitesListener(uid) {
+    try {
+      this.unsubIncomingInvites = CloudSync.db
+        .collection("matchInvites")
+        .where("toUid", "==", uid)
+        .onSnapshot(snap => {
+          const now = Date.now();
+          const list = [];
+          snap.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.status !== "pending") return;
+            const createdAt = Number(d.createdAt) || 0;
+            if (createdAt > 0 && (now - createdAt) > this.INVITE_EXPIRE_MS) return;
+            list.push({
+              id: doc.id,
+              fromUid: d.fromUid || "",
+              toUid: d.toUid || uid,
+              fromName: typeof d.fromName === "string" ? d.fromName : "フレンド",
+              fromAvatar: d.fromAvatar || null,
+              roomCode: typeof d.roomCode === "string" ? d.roomCode : "",
+              createdAt
+            });
+          });
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          this.incomingInvites = list;
+          this.renderInviteBanner();
+        }, () => {});
+    } catch (e) {}
+  },
+
+  /* ---------- フレンドコード検索＆申請 ---------- */
+  normalizeCodeInput(raw) {
+    return String(raw || "")
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[^A-Za-z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, 8);
+  },
+
+  setMessage(text = "", type = "") {
+    const el = document.getElementById("friend-message");
+    if (!el) return;
+    if (!text) {
+      el.style.display = "none";
+      el.textContent = "";
+      el.className = "status-box";
+      return;
+    }
+    el.style.display = "block";
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  async sendFriendRequest() {
+    if (!this.isAvailable() || this.busy) return;
+    const inputEl = document.getElementById("friend-code-input");
+    const code = this.normalizeCodeInput(inputEl ? inputEl.value : "");
+    if (inputEl) inputEl.value = code;
+
+    if (!CloudSync.isValidFriendCode(code)) {
+      this.setMessage("フレンドコードは8桁の英数字で入力してください。", "warn");
+      return;
+    }
+    if (code === CloudSync.friendCode) {
+      this.setMessage("自分のフレンドコードには申請できません。", "warn");
+      return;
+    }
+
+    this.busy = true;
+    this.setMessage("フレンドコードを検索しています…", "");
+    try {
+      const myUid = CloudSync.user.uid;
+      const snap = await CloudSync.db
+        .collection("users")
+        .where("friendCode", "==", code)
+        .limit(1)
+        .get();
+
+      if (snap.empty) {
+        this.setMessage(`コード「${code}」のユーザーが見つかりませんでした。`, "ng");
+        return;
+      }
+
+      const targetDoc = snap.docs[0];
+      const targetUid = targetDoc.id;
+      const targetData = targetDoc.data() || {};
+      const targetName = this.formatOtherName(targetData.profile && targetData.profile.name);
+
+      if (targetUid === myUid) {
+        this.setMessage("自分のフレンドコードには申請できません。", "warn");
+        return;
+      }
+      if (this.friendsMap.has(targetUid)) {
+        this.setMessage(`${targetName}さんはすでにフレンド登録済みです。`, "warn");
+        return;
+      }
+
+      const reqId = `${myUid}_${targetUid}`;
+      const existing = await CloudSync.db.collection("friendRequests").doc(reqId).get();
+      if (existing.exists && (existing.data() || {}).status === "pending") {
+        this.setMessage(`${targetName}さんへはすでにフレンド申請を送信済みです。`, "warn");
+        return;
+      }
+
+      await CloudSync.db.collection("friendRequests").doc(reqId).set({
+        fromUid: myUid,
+        toUid: targetUid,
+        fromProfile: {
+          name: (typeof ProfileApp.getRawName === "function")
+            ? ProfileApp.getRawName()
+            : ProfileApp.sanitizeName(ProfileApp.state.name),
+          bio: ProfileApp.getBio(),
+          avatar: ProfileApp.getOutgoingAvatar(),
+          friendCode: CloudSync.friendCode || ""
+        },
+        status: "pending",
+        createdAt: Date.now()
+      });
+
+      if (inputEl) inputEl.value = "";
+      this.setMessage(`${targetName}さんへフレンド申請を送りました！`, "ok");
+    } catch (err) {
+      this.setMessage("フレンド申請の送信に失敗しました。通信環境を確認してください。", "ng");
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  async acceptRequest(req) {
+    if (!this.isAvailable() || !req || this.busy) return;
+    this.busy = true;
+    try {
+      const myUid = CloudSync.user.uid;
+      const otherUid = req.fromUid;
+      const now = Date.now();
+
+      await CloudSync.db.collection("users").doc(myUid).collection("friends").doc(otherUid).set({
+        uid: otherUid,
+        addedAt: now
+      }, { merge: true });
+
+      try {
+        await CloudSync.db.collection("users").doc(otherUid).collection("friends").doc(myUid).set({
+          uid: myUid,
+          addedAt: now
+        }, { merge: true });
+      } catch (e) {
+        // 相手側書き込みが制限されていても自分側登録は維持
+      }
+
+      await CloudSync.db.collection("friendRequests").doc(req.id).delete();
+      this.setMessage("フレンド申請を承認しました！", "ok");
+    } catch (err) {
+      this.setMessage("申請の承認に失敗しました。もう一度お試しください。", "ng");
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  async declineRequest(req) {
+    if (!this.isAvailable() || !req || this.busy) return;
+    this.busy = true;
+    try {
+      await CloudSync.db.collection("friendRequests").doc(req.id).delete();
+      this.setMessage("フレンド申請を拒否しました。", "");
+    } catch (err) {
+      this.setMessage("申請の拒否に失敗しました。", "ng");
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  async removeFriend(friendUid, friendName) {
+    if (!this.isAvailable() || !friendUid || this.busy) return;
+    const ok = window.confirm(`${friendName}さんをフレンド一覧から削除しますか？`);
+    if (!ok) return;
+
+    this.busy = true;
+    try {
+      const myUid = CloudSync.user.uid;
+      await CloudSync.db.collection("users").doc(myUid).collection("friends").doc(friendUid).delete();
+      try {
+        await CloudSync.db.collection("users").doc(friendUid).collection("friends").doc(myUid).delete();
+      } catch (e) {
+        // 相手側削除がルール上不可でも自分側は確実に削除済み
+      }
+      this.setMessage(`${friendName}さんをフレンドから削除しました。`, "");
+    } catch (err) {
+      this.setMessage("フレンドの削除に失敗しました。", "ng");
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  /* ---------- 部屋コード不要の直接対戦招待 ---------- */
+  async sendMatchInvite(friend) {
+    if (!this.isAvailable() || !friend) return;
+    if (typeof OnlineMatch === "undefined" || !OnlineMatch.isAvailable()) {
+      this.setMessage("オンライン対戦はオンライン公開環境（GitHub Pages等）で利用できます。", "warn");
+      return;
+    }
+    if (typeof SettingsApp !== "undefined" && SettingsApp.hasCurrentNameNgError()) {
+      SettingsApp.setPlayerNameError("この名前は使用できません");
+      this.setMessage("この名前は使用できません。別の名前に変更してから招待してください。", "ng");
+      return;
+    }
+
+    await this.cancelOutgoingInvite(false);
+
+    // 対戦画面（友達と対戦モード）へ切り替え
+    DrawerUI.close();
+    switchTab("play");
+    PlayApp.openOnlineMode();
+    window.scrollTo({ top: 0, behavior: "auto" });
+
+    OnlineMatch.createRoomForInvite(friend.name, async roomCode => {
+      if (!this.isAvailable() || !roomCode) return;
+      try {
+        const myUid = CloudSync.user.uid;
+        const docRef = await CloudSync.db.collection("matchInvites").add({
+          fromUid: myUid,
+          toUid: friend.uid,
+          fromName: (typeof ProfileApp.getRawName === "function")
+            ? ProfileApp.getRawName()
+            : ProfileApp.sanitizeName(ProfileApp.state.name),
+          fromAvatar: ProfileApp.getOutgoingAvatar(),
+          roomCode,
+          status: "pending",
+          createdAt: Date.now()
+        });
+
+        this.outgoingInvite = {
+          id: docRef.id,
+          toUid: friend.uid,
+          toName: friend.name,
+          roomCode
+        };
+
+        this.watchOutgoingInvite(docRef.id, friend.name);
+      } catch (err) {
+        OnlineMatch.disconnect(false, true, "対戦招待の送信に失敗しました。もう一度お試しください。", "ng");
+      }
+    });
+  },
+
+  watchOutgoingInvite(inviteId, targetName) {
+    if (typeof this.unsubOutgoingInvite === "function") {
+      try { this.unsubOutgoingInvite(); } catch (e) {}
+      this.unsubOutgoingInvite = null;
+    }
+    try {
+      this.unsubOutgoingInvite = CloudSync.db
+        .collection("matchInvites")
+        .doc(inviteId)
+        .onSnapshot(snap => {
+          if (!snap.exists) return;
+          const d = snap.data() || {};
+          if (d.status === "accepted") {
+            this.cleanupOutgoingInviteDoc(inviteId);
+            if (typeof PlayApp !== "undefined") {
+              PlayApp.setStatus(`${targetName}さんが招待を承諾しました！接続しています…`, "ok");
+            }
+          } else if (d.status === "declined") {
+            this.cleanupOutgoingInviteDoc(inviteId);
+            if (typeof OnlineMatch !== "undefined" && OnlineMatch.state === "waiting") {
+              OnlineMatch.disconnect(false, true, `${targetName}さんが対戦招待を辞退しました。`, "warn");
+            }
+          }
+        }, () => {});
+    } catch (e) {}
+  },
+
+  cleanupOutgoingInviteDoc(inviteId) {
+    if (typeof this.unsubOutgoingInvite === "function") {
+      try { this.unsubOutgoingInvite(); } catch (e) {}
+      this.unsubOutgoingInvite = null;
+    }
+    this.outgoingInvite = null;
+    if (inviteId && this.isAvailable()) {
+      CloudSync.db.collection("matchInvites").doc(inviteId).delete().catch(() => {});
+    }
+  },
+
+  async cancelOutgoingInvite(shouldDisconnect = false) {
+    const inv = this.outgoingInvite;
+    if (typeof this.unsubOutgoingInvite === "function") {
+      try { this.unsubOutgoingInvite(); } catch (e) {}
+      this.unsubOutgoingInvite = null;
+    }
+    this.outgoingInvite = null;
+
+    if (inv && inv.id && this.isAvailable()) {
+      try {
+        await CloudSync.db.collection("matchInvites").doc(inv.id).delete();
+      } catch (e) {}
+    }
+    if (shouldDisconnect && typeof OnlineMatch !== "undefined" && OnlineMatch.state !== "idle") {
+      OnlineMatch.disconnect(true, true, "対戦招待をキャンセルしました。");
+    }
+  },
+
+  getActiveIncomingInvite() {
+    const now = Date.now();
+    return this.incomingInvites.find(inv => !inv.createdAt || (now - inv.createdAt) <= this.INVITE_EXPIRE_MS) || null;
+  },
+
+  async acceptIncomingInvite(inv) {
+    if (!inv || !this.isAvailable()) return;
+    if (inv.createdAt && (Date.now() - inv.createdAt) > this.INVITE_EXPIRE_MS) {
+      this.incomingInvites = this.incomingInvites.filter(item => item.id !== inv.id);
+      this.renderInviteBanner();
+      return;
+    }
+
+    try {
+      await CloudSync.db.collection("matchInvites").doc(inv.id).set({
+        status: "accepted"
+      }, { merge: true });
+    } catch (e) {}
+
+    this.incomingInvites = this.incomingInvites.filter(item => item.id !== inv.id);
+    this.renderInviteBanner();
+
+    DrawerUI.close();
+    switchTab("play");
+    PlayApp.openOnlineMode();
+    window.scrollTo({ top: 0, behavior: "auto" });
+
+    if (typeof OnlineMatch !== "undefined" && typeof OnlineMatch.joinWithCode === "function") {
+      OnlineMatch.joinWithCode(inv.roomCode);
+    }
+  },
+
+  async declineIncomingInvite(inv) {
+    if (!inv || !this.isAvailable()) return;
+    try {
+      await CloudSync.db.collection("matchInvites").doc(inv.id).set({
+        status: "declined"
+      }, { merge: true });
+    } catch (e) {}
+
+    this.incomingInvites = this.incomingInvites.filter(item => item.id !== inv.id);
+    this.renderInviteBanner();
+  },
+
+  /* ---------- 進捗・戦績集計ヘルパー ---------- */
+  calcProgressSummary(progress) {
+    const blocks = (typeof STEP2_CURRICULUM !== "undefined" && Array.isArray(STEP2_CURRICULUM.blocks))
+      ? STEP2_CURRICULUM.blocks
+      : [];
+    let totalUnits = 0;
+    let totalQuestions = 0;
+    const doneUnitsSet = new Set(progress && Array.isArray(progress.completedUnits) ? progress.completedUnits : []);
+    const doneQuestionsSet = new Set(progress && Array.isArray(progress.completedQuestions) ? progress.completedQuestions : []);
+    let doneUnits = 0;
+    let doneQuestions = 0;
+
+    blocks.forEach(b => {
+      if (b.status !== "ready") return;
+      if (Array.isArray(b.units)) {
+        totalUnits += b.units.length;
+        b.units.forEach(u => { if (doneUnitsSet.has(u.id)) doneUnits++; });
+      }
+      if (b.practice && Array.isArray(b.practice.questions)) {
+        totalQuestions += b.practice.questions.length;
+        b.practice.questions.forEach(q => { if (doneQuestionsSet.has(q.id)) doneQuestions++; });
+      }
+    });
+
+    const total = totalUnits + totalQuestions;
+    const done = doneUnits + doneQuestions;
+    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { totalUnits, doneUnits, totalQuestions, doneQuestions, pct };
+  },
+
+  calcRecordsSummary(records) {
+    const levels = CloudSync.normalizeRecordLevels(records && records.levels);
+    let win = 0, loss = 0, draw = 0;
+    ["1", "2", "3"].forEach(lv => {
+      win += levels[lv].win;
+      loss += levels[lv].loss;
+      draw += levels[lv].draw;
+    });
+    const games = win + loss + draw;
+    const rate = games > 0 ? `${Math.round((win / games) * 100)}%` : "—";
+    return { levels, win, loss, draw, games, rate };
+  },
+
+  /* ---------- UI描画 ---------- */
+  renderAll() {
+    const available = this.isAvailable();
+    const unavailEl = document.getElementById("friend-unavailable-note");
+    const bodyEl = document.getElementById("friend-section-body");
+    const countBadge = document.getElementById("friend-count-badge");
+
+    if (unavailEl) {
+      unavailEl.style.display = available ? "none" : "block";
+    }
+    if (bodyEl) {
+      bodyEl.style.display = available ? "block" : "none";
+    }
+    if (countBadge) {
+      countBadge.textContent = available ? `${this.friendsMap.size}人` : "未ログイン";
+    }
+
+    if (available) {
+      this.renderRequests();
+      this.renderFriendList();
+    }
+    this.renderInviteBanner();
+  },
+
+  renderRequests() {
+    const wrap = document.getElementById("friend-requests-wrap");
+    const listEl = document.getElementById("friend-requests-list");
+    const badge = document.getElementById("friend-requests-count");
+    if (!wrap || !listEl) return;
+
+    const count = this.incomingRequests.length;
+    wrap.style.display = count > 0 ? "block" : "none";
+    if (badge) badge.textContent = `${count}件`;
+    if (count === 0) {
+      listEl.innerHTML = "";
+      return;
+    }
+
+    listEl.innerHTML = "";
+    this.incomingRequests.forEach(req => {
+      const prof = req.fromProfile || {};
+      const name = this.formatOtherName(prof.name);
+      const avatar = ProfileApp.sanitizeRemoteAvatar(prof.avatar);
+
+      const row = document.createElement("div");
+      row.className = "friend-request-row";
+
+      const left = document.createElement("div");
+      left.className = "friend-request-left";
+
+      const avEl = document.createElement("span");
+      avEl.className = "avatar-circle avatar-peer";
+      ProfileApp.renderAvatarElement(avEl, avatar);
+
+      const info = document.createElement("div");
+      info.className = "friend-request-info";
+      const nameEl = document.createElement("div");
+      nameEl.className = "friend-name";
+      nameEl.textContent = name;
+      const subEl = document.createElement("div");
+      subEl.className = "friend-sub";
+      subEl.textContent = "フレンド申請が届いています";
+      info.appendChild(nameEl);
+      info.appendChild(subEl);
+
+      left.appendChild(avEl);
+      left.appendChild(info);
+
+      const actions = document.createElement("div");
+      actions.className = "friend-request-actions";
+
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "btn btn-primary btn-sm";
+      okBtn.textContent = "承認";
+      okBtn.addEventListener("click", () => this.acceptRequest(req));
+
+      const ngBtn = document.createElement("button");
+      ngBtn.type = "button";
+      ngBtn.className = "btn btn-sm";
+      ngBtn.textContent = "拒否";
+      ngBtn.addEventListener("click", () => this.declineRequest(req));
+
+      actions.appendChild(okBtn);
+      actions.appendChild(ngBtn);
+
+      row.appendChild(left);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+  },
+
+  renderFriendList() {
+    const listEl = document.getElementById("friend-list");
+    const emptyEl = document.getElementById("friend-list-empty");
+    const countBadge = document.getElementById("friend-count-badge");
+    if (!listEl) return;
+
+    const friends = Array.from(this.friendsMap.values());
+    if (countBadge) {
+      countBadge.textContent = this.isAvailable() ? `${friends.length}人` : "未ログイン";
+    }
+
+    listEl.innerHTML = "";
+    if (friends.length === 0) {
+      if (emptyEl) emptyEl.style.display = "block";
+      return;
+    }
+    if (emptyEl) emptyEl.style.display = "none";
+
+    friends.forEach(f => {
+      const prog = this.calcProgressSummary(f.progress);
+      const rec = this.calcRecordsSummary(f.records);
+      const isExpanded = this.expandedFriendUid === f.uid;
+
+      const card = document.createElement("div");
+      card.className = "friend-card" + (isExpanded ? " is-expanded" : "");
+
+      const top = document.createElement("div");
+      top.className = "friend-card-top";
+
+      const main = document.createElement("div");
+      main.className = "friend-card-main";
+
+      const avEl = document.createElement("span");
+      avEl.className = "avatar-circle avatar-peer";
+      ProfileApp.renderAvatarElement(avEl, f.avatar);
+
+      const textWrap = document.createElement("div");
+      textWrap.className = "friend-card-text";
+
+      const nameRow = document.createElement("div");
+      nameRow.className = "friend-name";
+      nameRow.textContent = f.name;
+
+      const bioEl = document.createElement("div");
+      bioEl.className = "friend-bio" + (f.bio ? "" : " is-empty");
+      bioEl.textContent = f.bio || "ひとこと未設定";
+
+      const statsRow = document.createElement("div");
+      statsRow.className = "friend-stats-chips";
+      statsRow.innerHTML =
+        `<span class="friend-chip">学習 ${prog.pct}%（${prog.doneUnits}/${prog.totalUnits}単元）</span>` +
+        `<span class="friend-chip">CPU戦 ${rec.win}勝${rec.loss}敗${rec.draw}分（勝率 ${rec.rate}）</span>`;
+
+      textWrap.appendChild(nameRow);
+      textWrap.appendChild(bioEl);
+      textWrap.appendChild(statsRow);
+
+      main.appendChild(avEl);
+      main.appendChild(textWrap);
+
+      const actions = document.createElement("div");
+      actions.className = "friend-card-actions";
+
+      const inviteBtn = document.createElement("button");
+      inviteBtn.type = "button";
+      inviteBtn.className = "btn btn-primary btn-sm";
+      inviteBtn.textContent = "対戦に招待";
+      inviteBtn.addEventListener("click", () => this.sendMatchInvite(f));
+
+      const detailBtn = document.createElement("button");
+      detailBtn.type = "button";
+      detailBtn.className = "btn btn-sm";
+      detailBtn.textContent = isExpanded ? "閉じる" : "詳細";
+      detailBtn.addEventListener("click", () => {
+        this.expandedFriendUid = isExpanded ? null : f.uid;
+        this.renderFriendList();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-danger btn-sm";
+      delBtn.textContent = "削除";
+      delBtn.addEventListener("click", () => this.removeFriend(f.uid, f.name));
+
+      actions.appendChild(inviteBtn);
+      actions.appendChild(detailBtn);
+      actions.appendChild(delBtn);
+
+      top.appendChild(main);
+      top.appendChild(actions);
+      card.appendChild(top);
+
+      if (isExpanded) {
+        const detail = document.createElement("div");
+        detail.className = "friend-detail-panel";
+
+        const bioFull = document.createElement("div");
+        bioFull.className = "friend-detail-bio";
+        bioFull.textContent = f.bio ? `ひとこと：${f.bio}` : "ひとこと：未設定";
+        detail.appendChild(bioFull);
+
+        const progLine = document.createElement("div");
+        progLine.className = "friend-detail-meta";
+        progLine.textContent = `学習進捗：単元 ${prog.doneUnits}/${prog.totalUnits} ・ 演習 ${prog.doneQuestions}/${prog.totalQuestions}（達成率 ${prog.pct}%）`;
+        detail.appendChild(progLine);
+
+        const lvList = document.createElement("div");
+        lvList.className = "friend-detail-levels";
+        const metaList = [
+          { key: "1", label: "CPU Lv1" },
+          { key: "2", label: "CPU Lv2" },
+          { key: "3", label: "CPU Lv3" }
+        ];
+        metaList.forEach(m => {
+          const r = rec.levels[m.key];
+          const g = r.win + r.loss + r.draw;
+          const rt = g > 0 ? `${Math.round((r.win / g) * 100)}%` : "—";
+          const item = document.createElement("div");
+          item.className = "friend-detail-lv-row";
+          item.innerHTML =
+            `<span>${m.label}</span>` +
+            `<span>${r.win}勝 ${r.loss}敗 ${r.draw}分（勝率 ${rt}）</span>`;
+          lvList.appendChild(item);
+        });
+        detail.appendChild(lvList);
+        card.appendChild(detail);
+      }
+
+      listEl.appendChild(card);
+    });
+  },
+
+  renderInviteBanner() {
+    const banner = document.getElementById("match-invite-banner");
+    const avatarEl = document.getElementById("invite-banner-avatar");
+    const textEl = document.getElementById("invite-banner-text");
+    if (!banner) return;
+
+    const inv = this.getActiveIncomingInvite();
+    const isPlayingOnline = typeof OnlineMatch !== "undefined" && OnlineMatch.isPlaying();
+    if (!inv || !this.isAvailable() || isPlayingOnline) {
+      banner.style.display = "none";
+      return;
+    }
+
+    const safeName = this.formatOtherName(inv.fromName);
+    if (avatarEl) {
+      ProfileApp.renderAvatarElement(avatarEl, ProfileApp.sanitizeRemoteAvatar(inv.fromAvatar));
+    }
+    if (textEl) {
+      textEl.textContent = `${safeName}さんから対戦招待が届いています`;
+    }
+    banner.style.display = "flex";
   }
 };

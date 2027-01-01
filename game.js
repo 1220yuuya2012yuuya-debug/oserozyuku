@@ -9,7 +9,8 @@ const DIRS = [
 ];
 
 // ▼ ここに禁止したい名前（NGワード）をカンマ区切りで追加してください
-const NG_PLAYER_NAMES = ["木戸","りょうま","りんご","リンゴ"
+const NG_PLAYER_NAMES = [
+  "木戸", "りょうま", "りんご", "リンゴ", "キド", "キドウ", "きど", "西川"
   // 例: "ngword1", "ngword2"
 ];
 
@@ -818,6 +819,13 @@ const GlossaryUI = {
           if (!Array.isArray(unit.cards)) return;
           unit.cards.forEach((card, slideIdx) => {
             const ctxKey = `slide:${block.id}:${unit.id}:${slideIdx}`;
+            if (Array.isArray(card.dialogues)) {
+              card.dialogues.forEach(d => {
+                if (d && typeof d.text === "string") {
+                  this.scanTextForFirstOccurrence(d.text, ctxKey, dict);
+                }
+              });
+            }
             this.scanTextForFirstOccurrence(card.body, ctxKey, dict);
             if (Array.isArray(card.bullets)) {
               card.bullets.forEach(b => this.scanTextForFirstOccurrence(b, ctxKey, dict));
@@ -1258,21 +1266,27 @@ const HomeApp = {
       }
     }
 
-    // 1-B. 一番進んでるところからの続き（最前線）
+    // 1-B. 一番進んでるところからの続き（最前線）／初回は「初めから」表記
     const info = this.findResumeInfo();
+    const isFirstTime = info.doneUnits === 0 && info.doneQuestions === 0 && !recent;
+    const frontierHeading = document.getElementById("home-frontier-heading");
     const frontierBadge = document.getElementById("home-frontier-badge");
     const frontierBlock = document.getElementById("home-frontier-block");
     const frontierTitle = document.getElementById("home-frontier-title");
     const frontierBtn = document.getElementById("btn-home-frontier");
 
+    if (frontierHeading) {
+      frontierHeading.textContent = isFirstTime ? "初めから学ぶ" : "一番進んでるところからの続き";
+    }
+
     if (info.firstIncomplete) {
       const { block, unit, unitIdx } = info.firstIncomplete;
       this.frontierTarget = { blockId: block.id, unitIdx };
 
-      if (frontierBadge) frontierBadge.textContent = block.stepLabel || `Step ${block.step || 1}`;
+      if (frontierBadge) frontierBadge.textContent = isFirstTime ? "初めから" : (block.stepLabel || `Step ${block.step || 1}`);
       if (frontierBlock) frontierBlock.textContent = `ブロック${block.number}：${block.title}`;
       if (frontierTitle) frontierTitle.textContent = `${unit.code} ${unit.title}`;
-      if (frontierBtn) frontierBtn.textContent = "続きから始める →";
+      if (frontierBtn) frontierBtn.textContent = isFirstTime ? "初めから始める →" : "続きから始める →";
     } else if (info.firstUnit) {
       const { block, unit, unitIdx } = info.firstUnit;
       this.frontierTarget = { blockId: block.id, unitIdx };
@@ -1887,8 +1901,22 @@ const ProfileApp = {
     return { iconId: icon.id, bg: col.color };
   },
 
-  getName() {
+  getRawName() {
     const cleaned = this.sanitizeName(this.state.name);
+    if (!cleaned || isNgPlayerName(cleaned)) return "";
+    return cleaned;
+  },
+
+  formatOtherPlayerName(rawName) {
+    const cleaned = this.sanitizeName(rawName);
+    if (!cleaned || cleaned === this.DEFAULT_NAME || isNgPlayerName(cleaned)) {
+      return "相手";
+    }
+    return cleaned;
+  },
+
+  getName() {
+    const cleaned = this.getRawName();
     return cleaned || this.DEFAULT_NAME;
   },
 
@@ -2559,6 +2587,9 @@ function switchTab(target) {
     if (typeof CloudSync !== "undefined") {
       CloudSync.renderUI();
     }
+    if (typeof FriendService !== "undefined") {
+      FriendService.renderAll();
+    }
     ProfileApp.renderAll();
     RecordsApp.render();
   }
@@ -2713,12 +2744,16 @@ const OnlineMatch = {
   rematchRequestedByMe: false,
   rematchRequestedByPeer: false,
   gameStarted: false,
+  CHAT_MAX_LEN: 120,
+  CHAT_MAX_HISTORY: 80,
+  chatMessages: [],
 
   getPeerDisplayName() {
-    const cleaned = (typeof ProfileApp !== "undefined" && typeof ProfileApp.sanitizeName === "function")
-      ? ProfileApp.sanitizeName(this.peerName)
-      : String(this.peerName || "").trim().slice(0, 12);
-    return cleaned || this.DEFAULT_PEER_NAME;
+    if (typeof ProfileApp !== "undefined" && typeof ProfileApp.formatOtherPlayerName === "function") {
+      return ProfileApp.formatOtherPlayerName(this.peerName);
+    }
+    const cleaned = String(this.peerName || "").trim().slice(0, 12);
+    return (!cleaned || cleaned === "あなた") ? this.DEFAULT_PEER_NAME : cleaned;
   },
 
   getPeerBio() {
@@ -2737,10 +2772,12 @@ const OnlineMatch = {
   },
 
   sendHello() {
-    const myName = (typeof ProfileApp !== "undefined") ? ProfileApp.getName() : "あなた";
+    const myRawName = (typeof ProfileApp !== "undefined" && typeof ProfileApp.getRawName === "function")
+      ? ProfileApp.getRawName()
+      : "";
     const myBio = (typeof ProfileApp !== "undefined") ? ProfileApp.getBio() : "";
     const myAvatar = (typeof ProfileApp !== "undefined") ? ProfileApp.getOutgoingAvatar() : null;
-    return this.send({ type: "hello", name: myName, bio: myBio, avatar: myAvatar });
+    return this.send({ type: "hello", name: myRawName, bio: myBio, avatar: myAvatar });
   },
 
   init() {
@@ -2768,6 +2805,27 @@ const OnlineMatch = {
     if (btnLeave) btnLeave.addEventListener("click", () => this.disconnect(true, true, "部屋を抜けました。"));
     if (btnLeaveBottom) btnLeaveBottom.addEventListener("click", () => this.disconnect(true, true, "部屋を抜けました。"));
     if (btnRematch) btnRematch.addEventListener("click", () => this.handleRematchClick());
+
+    const chatInput = document.getElementById("online-chat-input");
+    const chatSendBtn = document.getElementById("btn-online-chat-send");
+    if (chatSendBtn) {
+      chatSendBtn.addEventListener("click", () => this.sendChatFromInput());
+    }
+    if (chatInput) {
+      chatInput.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          this.sendChatFromInput();
+        }
+      });
+      chatInput.addEventListener("input", () => this.setChatError(""));
+    }
+    document.querySelectorAll(".chat-quick-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const msg = btn.dataset.chatQuick || "";
+        if (msg) this.sendChatMessage(msg);
+      });
+    });
 
     window.addEventListener("online", () => this.refreshAvailability());
     window.addEventListener("offline", () => {
@@ -2837,7 +2895,13 @@ const OnlineMatch = {
     }
   },
 
-  createRoom(isRetry = false) {
+  createRoomForInvite(targetName, onRoomReady) {
+    this.inviteTargetName = targetName || "フレンド";
+    this.onRoomReadyCallback = typeof onRoomReady === "function" ? onRoomReady : null;
+    this.createRoom(false, true);
+  },
+
+  createRoom(isRetry = false, isInvite = false) {
     if (!this.isAvailable()) {
       this.refreshAvailability();
       return;
@@ -2849,6 +2913,10 @@ const OnlineMatch = {
     }
     if (!isRetry) {
       this.retryCount = 0;
+      if (!isInvite) {
+        this.inviteTargetName = "";
+        this.onRoomReadyCallback = null;
+      }
     }
     this.cleanupResources();
     this.manualClose = false;
@@ -2862,7 +2930,10 @@ const OnlineMatch = {
     this.resetPeerProfile();
 
     this.syncUI();
-    PlayApp.setStatus("部屋を作成しています…", "");
+    PlayApp.setStatus(
+      this.inviteTargetName ? `${this.inviteTargetName}さんへの対戦部屋を準備しています…` : "部屋を作成しています…",
+      ""
+    );
 
     const peerId = this.ROOM_PREFIX + this.roomCode;
     let peer;
@@ -2886,8 +2957,19 @@ const OnlineMatch = {
       this.clearConnectTimeout();
       this.state = "waiting";
       this.syncUI();
-      PlayApp.setStatus(`パーティコード「${this.roomCode}」を発行しました。友達の参加を待っています…`, "");
+
+      if (this.inviteTargetName) {
+        PlayApp.setStatus(`${this.inviteTargetName}さんへ対戦招待を送りました。応答を待っています…`, "");
+      } else {
+        PlayApp.setStatus(`パーティコード「${this.roomCode}」を発行しました。友達の参加を待っています…`, "");
+      }
       PlayApp.render();
+
+      if (typeof this.onRoomReadyCallback === "function") {
+        const cb = this.onRoomReadyCallback;
+        this.onRoomReadyCallback = null;
+        cb(this.roomCode);
+      }
     });
 
     peer.on("connection", conn => {
@@ -2904,7 +2986,7 @@ const OnlineMatch = {
       const errType = err && err.type ? err.type : "";
       if (errType === "unavailable-id" && this.state === "creating" && this.retryCount < 3) {
         this.retryCount++;
-        this.createRoom(true);
+        this.createRoom(true, Boolean(this.inviteTargetName));
         return;
       }
       this.handleFatalError("部屋の作成または通信でエラーが発生しました。もう一度お試しください。");
@@ -2918,7 +3000,11 @@ const OnlineMatch = {
     });
   },
 
-  joinRoom() {
+  joinWithCode(directCode) {
+    this.joinRoom(directCode);
+  },
+
+  joinRoom(directCode = null) {
     if (!this.isAvailable()) {
       this.refreshAvailability();
       return;
@@ -2929,7 +3015,10 @@ const OnlineMatch = {
       return;
     }
     const inputEl = document.getElementById("online-code-input");
-    const code = this.normalizeCodeInput(inputEl ? inputEl.value : "");
+    const rawCode = (typeof directCode === "string" && directCode.length > 0)
+      ? directCode
+      : (inputEl ? inputEl.value : "");
+    const code = this.normalizeCodeInput(rawCode);
     if (inputEl) inputEl.value = code;
 
     if (code.length < 4 || code.length > 6) {
@@ -3046,10 +3135,9 @@ const OnlineMatch = {
     if (!data || typeof data !== "object") return;
 
     if (data.type === "hello") {
-      const incomingName = (typeof ProfileApp !== "undefined")
-        ? ProfileApp.sanitizeName(data.name)
-        : String(data.name || "").trim().slice(0, 12);
-      this.peerName = (!incomingName || isNgPlayerName(incomingName)) ? this.DEFAULT_PEER_NAME : incomingName;
+      this.peerName = (typeof ProfileApp !== "undefined" && typeof ProfileApp.formatOtherPlayerName === "function")
+        ? ProfileApp.formatOtherPlayerName(data.name)
+        : this.DEFAULT_PEER_NAME;
 
       const incomingBio = (typeof ProfileApp !== "undefined")
         ? ProfileApp.sanitizeBio(data.bio, true)
@@ -3110,6 +3198,15 @@ const OnlineMatch = {
       return;
     }
 
+    if (data.type === "chat") {
+      if (!this.isPlaying()) return;
+      const incomingText = this.sanitizeChatText(data.text);
+      if (incomingText && !isNgPlayerName(incomingText)) {
+        this.appendChatMessage("peer", incomingText, data.ts);
+      }
+      return;
+    }
+
     if (data.type === "leave") {
       this.disconnect(false, true, "相手が部屋を抜けました。", "warn");
     }
@@ -3154,14 +3251,20 @@ const OnlineMatch = {
     if (notifyPeer) {
       this.send({ type: "leave" });
     }
+    if (typeof FriendService !== "undefined" && FriendService.outgoingInvite) {
+      FriendService.cancelOutgoingInvite(false);
+    }
     this.cleanupResources();
     this.state = "idle";
     this.role = null;
     this.roomCode = "";
+    this.inviteTargetName = "";
+    this.onRoomReadyCallback = null;
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
     this.resetPeerProfile();
+    this.clearChat();
 
     this.syncUI();
 
@@ -3174,14 +3277,20 @@ const OnlineMatch = {
   },
 
   handleFatalError(message) {
+    if (typeof FriendService !== "undefined" && FriendService.outgoingInvite) {
+      FriendService.cancelOutgoingInvite(false);
+    }
     this.cleanupResources();
     this.state = "idle";
     this.role = null;
     this.roomCode = "";
+    this.inviteTargetName = "";
+    this.onRoomReadyCallback = null;
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
     this.resetPeerProfile();
+    this.clearChat();
 
     this.syncUI();
     if (PlayApp.playMode === "online") {
@@ -3295,12 +3404,19 @@ const OnlineMatch = {
 
   updatePeerCardUI() {
     const card = document.getElementById("online-peer-card");
+    const waitNote = document.getElementById("online-peer-wait-note");
     const avatarEl = document.getElementById("online-peer-avatar");
     const nameEl = document.getElementById("online-peer-name");
     const bioEl = document.getElementById("online-peer-bio");
+
+    const isOnlineMode = typeof PlayApp !== "undefined" && PlayApp.playMode === "online";
+    const show = this.state === "playing";
+
+    if (waitNote) {
+      waitNote.style.display = (isOnlineMode && !show) ? "block" : "none";
+    }
     if (!card) return;
 
-    const show = this.state === "playing";
     card.style.display = show ? "flex" : "none";
     if (!show) return;
 
@@ -3315,6 +3431,139 @@ const OnlineMatch = {
       bioEl.textContent = bio;
       bioEl.style.display = bio ? "block" : "none";
     }
+  },
+
+  /* ---------- オンライン対戦チャット ---------- */
+  sanitizeChatText(raw) {
+    if (typeof raw !== "string") return "";
+    return raw.replace(/[\r\n]+/g, " ").trim().slice(0, this.CHAT_MAX_LEN);
+  },
+
+  setChatError(message = "") {
+    const errEl = document.getElementById("online-chat-error");
+    const inputEl = document.getElementById("online-chat-input");
+    const hasErr = Boolean(message);
+    if (inputEl) inputEl.classList.toggle("is-error", hasErr);
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.style.display = hasErr ? "block" : "none";
+    }
+  },
+
+  formatChatTime(ts) {
+    const d = new Date(Number.isFinite(Number(ts)) ? Number(ts) : Date.now());
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  },
+
+  sendChatFromInput() {
+    const inputEl = document.getElementById("online-chat-input");
+    if (!inputEl) return;
+    const sent = this.sendChatMessage(inputEl.value);
+    if (sent) {
+      inputEl.value = "";
+    }
+  },
+
+  sendChatMessage(rawText) {
+    if (!this.isPlaying()) return false;
+    const text = this.sanitizeChatText(rawText);
+    if (!text) return false;
+    if (isNgPlayerName(text)) {
+      this.setChatError("使用できない言葉が含まれているため送信できません");
+      return false;
+    }
+
+    this.setChatError("");
+    const ts = Date.now();
+    const ok = this.send({ type: "chat", text, ts });
+    if (!ok) {
+      this.setChatError("メッセージの送信に失敗しました");
+      return false;
+    }
+    this.appendChatMessage("me", text, ts);
+    return true;
+  },
+
+  appendChatMessage(sender, text, ts = Date.now()) {
+    const clean = this.sanitizeChatText(text);
+    if (!clean) return;
+    this.chatMessages.push({
+      sender: sender === "me" ? "me" : "peer",
+      text: clean,
+      ts: Number(ts) || Date.now()
+    });
+    if (this.chatMessages.length > this.CHAT_MAX_HISTORY) {
+      this.chatMessages = this.chatMessages.slice(-this.CHAT_MAX_HISTORY);
+    }
+    this.renderChatMessages();
+  },
+
+  clearChat() {
+    this.chatMessages = [];
+    const inputEl = document.getElementById("online-chat-input");
+    if (inputEl) inputEl.value = "";
+    this.setChatError("");
+    this.renderChatMessages();
+  },
+
+  renderChatMessages() {
+    const listEl = document.getElementById("online-chat-messages");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    if (this.chatMessages.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "online-chat-empty";
+      empty.id = "online-chat-empty";
+      empty.textContent = this.isPlaying()
+        ? "メッセージを送ってあいさつしてみましょう！"
+        : "対局が始まると相手とチャットできます。";
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const myName = (typeof ProfileApp !== "undefined") ? ProfileApp.getName() : "あなた";
+    const oppName = this.getPeerDisplayName();
+
+    this.chatMessages.forEach(msg => {
+      const row = document.createElement("div");
+      row.className = "chat-msg-row " + (msg.sender === "me" ? "is-me" : "is-peer");
+
+      const meta = document.createElement("div");
+      meta.className = "chat-meta";
+      meta.textContent = `${msg.sender === "me" ? myName : oppName} ・ ${this.formatChatTime(msg.ts)}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "chat-bubble";
+      bubble.textContent = msg.text;
+
+      row.appendChild(meta);
+      row.appendChild(bubble);
+      listEl.appendChild(row);
+    });
+
+    listEl.scrollTop = listEl.scrollHeight;
+  },
+
+  syncChatUI() {
+    const playing = this.isPlaying();
+    const badge = document.getElementById("online-chat-badge");
+    const inputEl = document.getElementById("online-chat-input");
+    const sendBtn = document.getElementById("btn-online-chat-send");
+
+    if (badge) {
+      badge.textContent = playing ? "接続中" : "未接続";
+    }
+    if (inputEl) inputEl.disabled = !playing;
+    if (sendBtn) sendBtn.disabled = !playing;
+
+    document.querySelectorAll(".chat-quick-btn").forEach(btn => {
+      btn.disabled = !playing;
+    });
+
+    this.renderChatMessages();
   },
 
   syncUI() {
@@ -3383,6 +3632,10 @@ const OnlineMatch = {
     this.updatePeerCardUI();
     this.updateTurnUI();
     this.syncRematchUI();
+    this.syncChatUI();
+    if (typeof FriendService !== "undefined") {
+      FriendService.renderInviteBanner();
+    }
   }
 };
 
@@ -3619,6 +3872,9 @@ const PlayApp = {
     // 従来の単一目標バナーは非表示
     this.hideGoalBanner();
 
+    const mainGrid = document.getElementById("play-main-grid");
+    const statusTitle = document.getElementById("play-status-panel-title");
+    const chatCol = document.getElementById("play-online-chat-col");
     const step3Panel = document.getElementById("play-step3-panel");
     const onlinePanel = document.getElementById("play-online-panel");
     const cpuSettingsCard = document.getElementById("play-cpu-settings-card");
@@ -3630,6 +3886,9 @@ const PlayApp = {
     const cpuLevelSelect = document.getElementById("cpu-level");
     const cpuCard = document.getElementById("step3-cpu-card");
 
+    if (mainGrid) mainGrid.classList.toggle("is-online-mode", isOnline);
+    if (statusTitle) statusTitle.textContent = isOnline ? "対戦相手・スコア" : "対局ステータス";
+    if (chatCol) chatCol.style.display = isOnline ? "flex" : "none";
     if (step3Panel) step3Panel.style.display = isStep3 ? "flex" : "none";
     if (onlinePanel) onlinePanel.style.display = isOnline ? "flex" : "none";
     if (cpuSettingsCard) cpuSettingsCard.style.display = isOnline ? "none" : "block";
@@ -4316,6 +4575,10 @@ const PlayApp = {
 
 /* -------------------- TAB 2: 授業コントローラ（Step 1〜Step 2 カリキュラム） -------------------- */
 const LessonApp = {
+  SPEAKERS: {
+    shota: { name: "翔太", short: "翔" },
+    teruaki: { name: "輝明", short: "輝" }
+  },
   view: "overview", // "overview" | "unit"
   activeBlockId: "block-1",
   openBlockId: null, // アコーディオン展開中のブロックID（初期状態は全閉じ）
@@ -5028,22 +5291,83 @@ const LessonApp = {
   buildSlideContentElement(card, contextKey) {
     const wrap = document.createElement("div");
     const usedTerms = new Set();
+    const hasDialogues = Array.isArray(card.dialogues) && card.dialogues.length > 0;
 
-    if (card.body) {
-      const p = document.createElement("p");
-      p.appendChild(GlossaryUI.buildRichTextFragment(card.body, contextKey, usedTerms));
-      wrap.appendChild(p);
-    }
-    if (Array.isArray(card.bullets) && card.bullets.length > 0) {
-      const listEl = document.createElement(card.listType === "ol" ? "ol" : "ul");
-      listEl.className = "slide-list";
-      card.bullets.forEach(item => {
-        const li = document.createElement("li");
-        li.appendChild(GlossaryUI.buildRichTextFragment(item, contextKey, usedTerms));
-        listEl.appendChild(li);
+    if (hasDialogues) {
+      const list = document.createElement("div");
+      list.className = "dialogue-list";
+
+      card.dialogues.forEach(d => {
+        if (!d || typeof d.text !== "string" || !d.text.trim()) return;
+        const spKey = d.speaker === "teruaki" ? "teruaki" : (d.speaker === "note" ? "note" : "shota");
+
+        if (spKey === "note") {
+          const noteEl = document.createElement("div");
+          noteEl.className = "dialogue-note";
+          noteEl.appendChild(GlossaryUI.buildRichTextFragment(d.text, contextKey, usedTerms));
+          list.appendChild(noteEl);
+          return;
+        }
+
+        const meta = this.SPEAKERS[spKey] || this.SPEAKERS.shota;
+        const row = document.createElement("div");
+        row.className = `dialogue-row is-${spKey}`;
+
+        const avatar = document.createElement("span");
+        avatar.className = `dialogue-avatar is-${spKey}`;
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = meta.short;
+
+        const content = document.createElement("div");
+        content.className = "dialogue-content";
+
+        const speaker = document.createElement("div");
+        speaker.className = "dialogue-speaker";
+        speaker.textContent = meta.name;
+
+        const bubble = document.createElement("div");
+        bubble.className = "dialogue-bubble";
+        bubble.appendChild(GlossaryUI.buildRichTextFragment(d.text, contextKey, usedTerms));
+
+        content.appendChild(speaker);
+        content.appendChild(bubble);
+        row.appendChild(avatar);
+        row.appendChild(content);
+        list.appendChild(row);
       });
-      wrap.appendChild(listEl);
+
+      wrap.appendChild(list);
     }
+
+    const hasExtraBody = Boolean(card.body);
+    const hasExtraBullets = Array.isArray(card.bullets) && card.bullets.length > 0;
+    if (hasExtraBody || hasExtraBullets) {
+      const targetParent = hasDialogues ? document.createElement("div") : wrap;
+      if (hasDialogues) {
+        targetParent.className = "dialogue-extra-wrap";
+      }
+
+      if (hasExtraBody) {
+        const p = document.createElement("p");
+        p.appendChild(GlossaryUI.buildRichTextFragment(card.body, contextKey, usedTerms));
+        targetParent.appendChild(p);
+      }
+      if (hasExtraBullets) {
+        const listEl = document.createElement(card.listType === "ol" ? "ol" : "ul");
+        listEl.className = "slide-list";
+        card.bullets.forEach(item => {
+          const li = document.createElement("li");
+          li.appendChild(GlossaryUI.buildRichTextFragment(item, contextKey, usedTerms));
+          listEl.appendChild(li);
+        });
+        targetParent.appendChild(listEl);
+      }
+
+      if (hasDialogues) {
+        wrap.appendChild(targetParent);
+      }
+    }
+
     return wrap;
   },
 

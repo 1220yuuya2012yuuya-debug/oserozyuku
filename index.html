@@ -116,6 +116,18 @@
 
 <main>
 
+  <!-- 全画面共通：フレンドからの対戦招待通知バナー -->
+  <div class="match-invite-banner" id="match-invite-banner" role="alert" aria-live="polite" style="display:none;">
+    <div class="invite-banner-main">
+      <span class="avatar-circle avatar-hud" id="invite-banner-avatar" aria-hidden="true"></span>
+      <span class="invite-banner-text" id="invite-banner-text">フレンドから対戦招待が届いています</span>
+    </div>
+    <div class="invite-banner-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-invite-banner-accept">参加する</button>
+      <button type="button" class="btn btn-sm" id="btn-invite-banner-decline">辞退する</button>
+    </div>
+  </div>
+
   <!-- ==================== HOME: ホーム画面（初期表示） ==================== -->
   <section id="tab-home" class="tab-panel active" aria-label="ホーム">
     <!-- 1. 2種類の「続きから」カード -->
@@ -139,7 +151,7 @@
       <div class="panel home-resume-panel home-resume-frontier">
         <div>
           <div class="panel-title">
-            <span>一番進んでるところからの続き</span>
+            <span id="home-frontier-heading">一番進んでるところからの続き</span>
             <span class="version-badge" id="home-frontier-badge">Step 1</span>
           </div>
           <div class="home-resume-block" id="home-frontier-block">ブロック1：最初から石を取り過ぎない</div>
@@ -531,26 +543,15 @@
         <button type="button" class="btn btn-danger btn-sm" id="btn-online-leave">部屋を抜ける</button>
       </div>
 
-      <!-- 状態3補足：対戦相手のプロフィール（対局中のみ表示） -->
-      <div class="online-peer-card" id="online-peer-card" style="display:none;">
-        <span class="avatar-circle avatar-peer" id="online-peer-avatar" aria-hidden="true"></span>
-        <div class="online-peer-info">
-          <div class="online-peer-name-row">
-            <span class="online-peer-tag">対戦相手</span>
-            <strong class="online-peer-name" id="online-peer-name">相手</strong>
-          </div>
-          <div class="online-peer-bio" id="online-peer-bio" style="display:none;"></div>
-        </div>
       </div>
-    </div>
 
     <div class="goal-banner" id="play-goal-banner" style="display:none;">
       <span id="play-goal-text"></span>
       <button type="button" class="btn btn-sm" id="btn-dismiss-goal">消去</button>
     </div>
-    <div class="two-col">
-      <!-- 左：盤面 -->
-      <div>
+    <div class="two-col" id="play-main-grid">
+      <!-- 盤面カラム（通常時は左、オンライン時は中央） -->
+      <div class="play-board-col" id="play-board-col">
         <div class="board-wrap">
           <div class="board-grid-outer">
             <div class="col-labels" id="play-col-labels"></div>
@@ -576,11 +577,26 @@
         </div>
       </div>
 
-      <!-- 右：操作・学習アシスト -->
-      <div class="panel">
+      <!-- ステータス・操作カラム（通常時は右、オンライン時は左：対戦相手情報＋スコア） -->
+      <div class="panel play-status-col" id="play-status-panel">
         <div class="panel-title">
-          <span>対局ステータス</span>
+          <span id="play-status-panel-title">対局ステータス</span>
           <span id="play-turn-label" style="font-size:0.85rem;color:var(--text-main);">黒番</span>
+        </div>
+
+        <!-- オンライン時：対戦相手プロフィール（対局中）＆未接続時の待機案内 -->
+        <div class="online-peer-wait-note" id="online-peer-wait-note" style="display:none;">
+          対戦相手と接続すると、相手のアイコン・名前・ひとことがここに表示されます。
+        </div>
+        <div class="online-peer-card" id="online-peer-card" style="display:none;">
+          <span class="avatar-circle avatar-peer" id="online-peer-avatar" aria-hidden="true"></span>
+          <div class="online-peer-info">
+            <div class="online-peer-name-row">
+              <span class="online-peer-tag">対戦相手</span>
+              <strong class="online-peer-name" id="online-peer-name">相手</strong>
+            </div>
+            <div class="online-peer-bio" id="online-peer-bio" style="display:none;"></div>
+          </div>
         </div>
 
         <div class="hud-grid">
@@ -686,6 +702,31 @@
           </div>
           <p class="sub-note">※「📖」は読み込んだBookの石差（現在手番視点）。未登録の局面では推測表示を行いません。「参考値（簡易AI）」は内蔵JSロジックの目安です。</p>
         </div>
+      </div>
+
+      <!-- 右カラム（オンライン対戦時のみ表示）：チャットパネル -->
+      <div class="panel play-chat-col" id="play-online-chat-col" style="display:none;">
+        <div class="panel-title">
+          <span>チャット</span>
+          <span class="version-badge" id="online-chat-badge">未接続</span>
+        </div>
+
+        <div class="online-chat-messages" id="online-chat-messages" aria-live="polite">
+          <div class="online-chat-empty" id="online-chat-empty">対局が始まると相手とチャットできます。</div>
+        </div>
+
+        <div class="online-chat-quick" id="online-chat-quick">
+          <button type="button" class="btn btn-sm chat-quick-btn" data-chat-quick="よろしくお願いします" disabled>よろしくお願いします</button>
+          <button type="button" class="btn btn-sm chat-quick-btn" data-chat-quick="ナイス手！" disabled>ナイス手！</button>
+          <button type="button" class="btn btn-sm chat-quick-btn" data-chat-quick="ちょっと考えます" disabled>ちょっと考えます</button>
+          <button type="button" class="btn btn-sm chat-quick-btn" data-chat-quick="GG！" disabled>GG！</button>
+        </div>
+
+        <div class="online-chat-form">
+          <input type="text" id="online-chat-input" class="player-name-input online-chat-input" maxlength="120" placeholder="メッセージを入力（最大120文字）" autocomplete="off" aria-label="チャットメッセージ" disabled>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-online-chat-send" disabled>送信</button>
+        </div>
+        <div class="player-name-error" id="online-chat-error" role="alert" style="display:none;"></div>
       </div>
     </div>
   </section>
@@ -864,6 +905,41 @@
           <div class="profile-sub-label" style="margin-top:10px;">背景色</div>
           <div class="profile-color-grid" id="profile-color-grid" role="group" aria-label="アイコン背景色選択"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- 0-B. フレンド機能（登録・申請・一覧・戦績閲覧・直接招待） -->
+    <div class="panel records-section friend-panel" id="friend-section-panel">
+      <div class="panel-title">
+        <span>フレンド</span>
+        <span class="version-badge" id="friend-count-badge">未ログイン</span>
+      </div>
+
+      <div class="status-box warn" id="friend-unavailable-note" style="display:none;">
+        ログイン（オンライン環境）で利用できます。上の「アカウント・クラウド同期」からログインしてください。
+      </div>
+
+      <div id="friend-section-body" style="display:none;">
+        <!-- フレンドコード検索・申請 -->
+        <div class="friend-add-bar">
+          <input type="text" id="friend-code-input" class="player-name-input friend-code-input" maxlength="8" placeholder="8桁のフレンドコード" autocomplete="off" aria-label="フレンドコードを入力">
+          <button type="button" class="btn btn-primary" id="btn-friend-send">申請を送る</button>
+        </div>
+
+        <div class="status-box" id="friend-message" style="display:none;margin-bottom:10px;"></div>
+
+        <!-- 届いた申請一覧 -->
+        <div class="friend-requests-wrap" id="friend-requests-wrap" style="display:none;">
+          <div class="friend-subhead">
+            <span>届いた申請</span>
+            <span class="version-badge" id="friend-requests-count">0件</span>
+          </div>
+          <div class="friend-requests-list" id="friend-requests-list"></div>
+        </div>
+
+        <!-- フレンド一覧 -->
+        <div class="friend-list" id="friend-list"></div>
+        <div class="status-box" id="friend-list-empty" style="display:none;">まだフレンドがいません。フレンドコードを入力して申請を送ってみましょう。</div>
       </div>
     </div>
 
