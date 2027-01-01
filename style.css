@@ -4933,11 +4933,25 @@ select.ctrl-select.ctrl-select-sm {
   display: flex;
   flex-direction: column;
   gap: 11px;
+  max-height: 460px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 4px 6px 6px 2px;
 }
 
 .two-col.single-col .dialogue-list {
   max-width: 720px;
+  max-height: 520px;
   margin: 0 auto;
+}
+
+@media (min-width: 901px) {
+  #unit-two-col:not(.single-col) #unit-left-col {
+    position: sticky;
+    top: 14px;
+    align-self: start;
+  }
 }
 
 .dialogue-row {
@@ -5049,9 +5063,29 @@ select.ctrl-select.ctrl-select-sm {
   border-top: 1px solid var(--border);
 }
 
+@media (max-width: 768px) {
+  .dialogue-list {
+    max-height: 38vh;
+    max-height: 38dvh;
+  }
+
+  .two-col.single-col .dialogue-list {
+    max-height: 54vh;
+    max-height: 54dvh;
+  }
+}
+
 @media (max-width: 600px) {
   .dialogue-list {
     gap: 8px;
+    max-height: 36vh;
+    max-height: 36dvh;
+    padding: 2px 4px 4px 0;
+  }
+
+  .two-col.single-col .dialogue-list {
+    max-height: 52vh;
+    max-height: 52dvh;
   }
 
   .dialogue-row {
@@ -5078,5 +5112,277 @@ select.ctrl-select.ctrl-select-sm {
   .dialogue-note {
     padding: 7px 9px;
     font-size: 0.8rem;
+  }
+}
+
+/* ==================== マイページ最上部ヒーロー＆クラウド同期折りたたみ ==================== */
+.profile-hero-card {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.profile-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.profile-hero-friend {
+  flex: 0 1 auto;
+  background: var(--bg-panel);
+  padding: 9px 12px;
+}
+
+.cloud-panel-compact {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cloud-details {
+  width: 100%;
+}
+
+.cloud-details-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+  background: var(--bg-panel);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cloud-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cloud-details[open] .cloud-details-summary {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+}
+
+.cloud-details-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.cloud-details-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cloud-details-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  font-size: 0.82rem;
+  font-weight: 800;
+  transition: transform 0.15s ease;
+}
+
+.cloud-details[open] .cloud-details-chevron {
+  transform: rotate(180deg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.cloud-details-body {
+  padding: 14px 16px 16px;
+}
+
+@media (max-width: 600px) {
+  .profile-hero-friend {
+    width: 100%;
+  }
+
+  .cloud-details-summary {
+    padding: 10px 12px;
+  }
+
+  .cloud-details-body {
+    padding: 11px 12px 13px;
+  }
+}
+
+/* ==================== STEP 3（球児戦）終局後：次ブロック授業導線 ==================== */
+.step3-postgame-box {
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: var(--accent-soft-bg);
+  border: 1.5px solid var(--accent-soft-border);
+}
+
+.step3-postgame-note {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.45;
+  margin-bottom: 9px;
+}
+
+.step3-postgame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.step3-next-block-btn {
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .step3-postgame-box {
+    margin-top: 10px;
+    padding: 10px;
+  }
+
+  .step3-postgame-note {
+    font-size: 0.8rem;
+    margin-bottom: 8px;
+  }
+
+  .step3-next-block-btn {
+    padding: 10px 12px;
+    font-size: 0.85rem;
+  }
+}
+
+/* ==================== 授業盤面：手別フィードバック＆自動打ち返し待機UI ==================== */
+.unit-feedback-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.unit-feedback-box.fb-good {
+  background: var(--ok-soft-bg);
+  border-color: var(--ok-soft-border);
+  border-left-color: #22c55e;
+}
+
+.unit-feedback-box.fb-bad {
+  background: var(--danger-soft-bg);
+  border-color: var(--danger-soft-border);
+  border-left-color: var(--danger);
+}
+
+.unit-feedback-box.fb-hint {
+  background: var(--info-soft-bg);
+  border-color: var(--info-soft-border);
+  border-left-color: var(--info);
+}
+
+.unit-feedback-box.fb-info {
+  background: var(--bg-inset);
+  border-color: var(--border);
+  border-left-color: var(--accent);
+}
+
+.unit-feedback-box .fb-sub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  line-height: 1.45;
+  padding-bottom: 3px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.unit-feedback-box.fb-good .fb-sub {
+  color: var(--ok-soft-text);
+  border-bottom-color: var(--ok-soft-border);
+}
+
+.unit-feedback-box.fb-bad .fb-sub {
+  color: var(--danger-soft-text);
+  border-bottom-color: var(--danger-soft-border);
+}
+
+.unit-feedback-box.fb-hint .fb-sub {
+  color: var(--info-soft-text);
+  border-bottom-color: var(--info-soft-border);
+}
+
+.unit-feedback-box .fb-main {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.unit-feedback-box .fb-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--info-soft-text);
+}
+
+.unit-feedback-box .fb-pending::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--info);
+  flex-shrink: 0;
+}
+
+#unit-board-wrap.is-auto-replying .board-wrap {
+  cursor: wait;
+  opacity: 0.88;
+  outline: 2px solid var(--info-soft-border);
+  outline-offset: 1px;
+}
+
+#unit-board-wrap.is-auto-replying .cell {
+  cursor: wait;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .unit-feedback-box {
+    gap: 3px;
+  }
+
+  .unit-feedback-box .fb-sub {
+    font-size: 0.72rem;
+    padding-bottom: 2px;
+  }
+
+  .unit-feedback-box .fb-main {
+    font-size: 0.79rem;
+    line-height: 1.45;
+  }
+
+  .unit-feedback-box .fb-pending {
+    font-size: 0.71rem;
   }
 }

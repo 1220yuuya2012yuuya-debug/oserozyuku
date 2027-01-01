@@ -409,8 +409,8 @@
           </div>
 
           <div class="cta-box" id="practice-cpu-cta">
-            <div class="cta-box-text" id="practice-cpu-cta-text">学んだことを意識してCPUと対戦しよう</div>
-            <button type="button" class="btn btn-primary btn-cta" id="btn-practice-to-cpu">STEP 3：CPUと対戦して試す</button>
+            <div class="cta-box-text" id="practice-cpu-cta-text">学んだことを意識して球児と対戦しよう</div>
+            <button type="button" class="btn btn-primary btn-cta" id="btn-practice-to-cpu">STEP 3：球児と対戦して試す</button>
           </div>
         </div>
       </div>
@@ -640,8 +640,8 @@
           <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">対局設定・操作</div>
           <div class="step3-cpu-card" id="step3-cpu-card" style="display:none;">
             <div class="step3-cpu-head">
-              <span class="step3-cpu-tag">専用CPU</span>
-              <strong class="step3-cpu-name" id="step3-cpu-name">石欲張りCPU</strong>
+              <span class="step3-cpu-tag">対戦相手</span>
+              <strong class="step3-cpu-name" id="step3-cpu-name">球児</strong>
             </div>
             <p class="step3-cpu-desc" id="step3-cpu-desc"></p>
           </div>
@@ -659,6 +659,12 @@
           <div class="control-row" style="margin-bottom:0;">
             <button class="btn" id="btn-hint">ヒント</button>
             <button class="btn btn-primary" id="btn-reset">リセット</button>
+          </div>
+          <div class="step3-postgame-box" id="step3-postgame-box" style="display:none;">
+            <p class="step3-postgame-note" id="step3-postgame-note">お疲れさまでした！次のブロックの授業へ進めます。</p>
+            <div class="step3-postgame-actions">
+              <button type="button" class="btn btn-primary step3-next-block-btn" id="btn-step3-next-block">次のブロックの授業へ →</button>
+            </div>
           </div>
         </div>
 
@@ -763,97 +769,29 @@
       <button type="button" class="subpage-close-btn" data-subpage-close aria-label="閉じて前の画面に戻る" title="閉じる">×</button>
     </div>
 
-    <!-- 0-A. アカウント・クラウド同期 -->
-    <div class="panel records-section cloud-panel" id="cloud-sync-panel">
-      <div class="panel-title">
-        <span>アカウント・クラウド同期</span>
-        <span class="cloud-sync-badge is-idle" id="cloud-status-badge">未ログイン</span>
-      </div>
-
-      <div class="status-box warn" id="cloud-unavailable-note" style="display:none;margin-bottom:10px;">
-        オンライン公開環境（GitHub Pages等）で利用できます。
-      </div>
-
-      <div class="status-box" id="cloud-message" style="display:none;margin-bottom:10px;"></div>
-
-      <!-- 未ログイン時：3方式ログイン -->
-      <div class="cloud-logged-out" id="cloud-logged-out">
-        <p class="settings-desc" style="margin-bottom:0;">ログインすると、学習進捗・CPU戦績・プロフィール・設定をクラウドへ自動保存し、別端末からも引き継げます。</p>
-
-        <div class="cloud-auth-grid">
-          <!-- Google / ゲスト -->
-          <div class="card cloud-auth-card">
-            <div class="cloud-auth-card-title">かんたんログイン</div>
-            <p class="cloud-auth-card-desc">Googleアカウントですぐに同期、または登録なしのゲストとしてお試し利用できます。</p>
-            <div class="cloud-auth-stack">
-              <button type="button" class="btn btn-primary" id="btn-cloud-google">Googleでログイン</button>
-              <button type="button" class="btn" id="btn-cloud-guest">ゲストとして利用（匿名ログイン）</button>
-            </div>
-          </div>
-
-          <!-- メール＆パスワード -->
-          <div class="card cloud-auth-card">
-            <div class="cloud-auth-card-title">メールアドレスでログイン／新規登録</div>
-            <div class="cloud-email-fields">
-              <input type="email" id="cloud-email-input" class="player-name-input cloud-text-input" placeholder="メールアドレス" autocomplete="email" aria-label="メールアドレス">
-              <input type="password" id="cloud-password-input" class="player-name-input cloud-text-input" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード">
-            </div>
-            <div class="control-row" style="margin-bottom:0;margin-top:8px;">
-              <button type="button" class="btn btn-primary" id="btn-cloud-email-login">ログイン</button>
-              <button type="button" class="btn" id="btn-cloud-email-register">新規登録</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ログイン済み時：ステータス・フレンドコード・匿名昇格・ログアウト -->
-      <div class="cloud-logged-in" id="cloud-logged-in" style="display:none;">
-        <div class="cloud-account-bar">
-          <div class="cloud-account-info">
-            <span class="cloud-provider-badge" id="cloud-provider-badge">Google</span>
-            <span class="cloud-user-meta" id="cloud-user-meta">ログイン中</span>
-          </div>
-          <button type="button" class="btn btn-sm" id="btn-cloud-logout">ログアウト</button>
-        </div>
-
-        <div class="cloud-friend-box">
-          <div class="cloud-friend-label">自分のフレンドコード（固定・次期フレンド機能用）</div>
-          <div class="cloud-friend-row">
-            <strong class="cloud-friend-code" id="cloud-friend-code">--------</strong>
-            <button type="button" class="btn btn-sm" id="btn-cloud-copy-code" disabled>コピー</button>
-            <span class="online-copy-msg" id="cloud-copy-msg" aria-live="polite"></span>
-          </div>
-        </div>
-
-        <!-- 匿名ゲスト中のみ表示：本アカウントへの引き継ぎ -->
-        <div class="card cloud-guest-upgrade" id="cloud-guest-upgrade" style="display:none;">
-          <div class="cloud-auth-card-title">本アカウントへ引き継ぐ（ゲスト利用中）</div>
-          <p class="cloud-auth-card-desc">現在の学習進捗・戦績・フレンドコードをそのまま保った状態で、Googleまたはメールアドレスへ連携できます。</p>
-          <div class="control-row" style="margin-bottom:10px;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-link-google">Googleに連携して引き継ぐ</button>
-          </div>
-          <div class="cloud-link-email-row">
-            <input type="email" id="cloud-link-email" class="player-name-input cloud-text-input" placeholder="連携するメールアドレス" autocomplete="email" aria-label="連携するメールアドレス">
-            <input type="password" id="cloud-link-password" class="player-name-input cloud-text-input" placeholder="パスワード（6文字以上）" autocomplete="new-password" aria-label="連携するパスワード">
-            <button type="button" class="btn btn-sm" id="btn-cloud-link-email">メールに連携して引き継ぐ</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 0. プロフィールカード＆編集エリア -->
+    <!-- 0. プロフィールカード＆編集エリア（最上部・マイフレンドコード統合） -->
     <div class="panel records-section profile-panel">
       <div class="panel-title">
         <span>プロフィール</span>
         <span class="version-badge" id="profile-save-badge">自動保存</span>
       </div>
 
-      <!-- プレビューカード -->
-      <div class="profile-preview-card">
-        <span class="avatar-circle avatar-lg" id="profile-preview-avatar" aria-hidden="true"></span>
-        <div class="profile-preview-text">
-          <div class="profile-preview-name" id="profile-preview-name">あなた</div>
-          <div class="profile-preview-bio is-empty" id="profile-preview-bio">ひとことコメント未設定</div>
+      <!-- プレビューカード（アイコン・名前・ひとこと・マイフレンドコード） -->
+      <div class="profile-preview-card profile-hero-card">
+        <div class="profile-hero-main">
+          <span class="avatar-circle avatar-lg" id="profile-preview-avatar" aria-hidden="true"></span>
+          <div class="profile-preview-text">
+            <div class="profile-preview-name" id="profile-preview-name">あなた</div>
+            <div class="profile-preview-bio is-empty" id="profile-preview-bio">ひとことコメント未設定</div>
+          </div>
+        </div>
+        <div class="cloud-friend-box profile-hero-friend">
+          <div class="cloud-friend-label">マイフレンドコード</div>
+          <div class="cloud-friend-row">
+            <strong class="cloud-friend-code" id="cloud-friend-code">--------</strong>
+            <button type="button" class="btn btn-sm" id="btn-cloud-copy-code" disabled>コピー</button>
+            <span class="online-copy-msg" id="cloud-copy-msg" aria-live="polite"></span>
+          </div>
         </div>
       </div>
 
@@ -906,6 +844,82 @@
           <div class="profile-color-grid" id="profile-color-grid" role="group" aria-label="アイコン背景色選択"></div>
         </div>
       </div>
+    </div>
+
+    <!-- 0-A. アカウント・クラウド同期（折りたたみバー・初期閉じ） -->
+    <div class="panel records-section cloud-panel cloud-panel-compact" id="cloud-sync-panel">
+      <details class="cloud-details" id="cloud-sync-details">
+        <summary class="cloud-details-summary">
+          <span class="cloud-details-title">アカウント・クラウド同期</span>
+          <span class="cloud-details-meta">
+            <span class="cloud-sync-badge is-idle" id="cloud-status-badge">未ログイン</span>
+            <span class="cloud-details-chevron" aria-hidden="true">▾</span>
+          </span>
+        </summary>
+
+        <div class="cloud-details-body">
+          <div class="status-box warn" id="cloud-unavailable-note" style="display:none;margin-bottom:10px;">
+            オンライン公開環境（GitHub Pages等）で利用できます。
+          </div>
+
+          <div class="status-box" id="cloud-message" style="display:none;margin-bottom:10px;"></div>
+
+          <!-- 未ログイン時：3方式ログイン -->
+          <div class="cloud-logged-out" id="cloud-logged-out">
+            <p class="settings-desc" style="margin-bottom:0;">ログインすると、学習進捗・CPU戦績・プロフィール・設定をクラウドへ自動保存し、別端末からも引き継げます。</p>
+
+            <div class="cloud-auth-grid">
+              <!-- Google / ゲスト -->
+              <div class="card cloud-auth-card">
+                <div class="cloud-auth-card-title">かんたんログイン</div>
+                <p class="cloud-auth-card-desc">Googleアカウントですぐに同期、または登録なしのゲストとしてお試し利用できます。</p>
+                <div class="cloud-auth-stack">
+                  <button type="button" class="btn btn-primary" id="btn-cloud-google">Googleでログイン</button>
+                  <button type="button" class="btn" id="btn-cloud-guest">ゲストとして利用（匿名ログイン）</button>
+                </div>
+              </div>
+
+              <!-- メール＆パスワード -->
+              <div class="card cloud-auth-card">
+                <div class="cloud-auth-card-title">メールアドレスでログイン／新規登録</div>
+                <div class="cloud-email-fields">
+                  <input type="email" id="cloud-email-input" class="player-name-input cloud-text-input" placeholder="メールアドレス" autocomplete="email" aria-label="メールアドレス">
+                  <input type="password" id="cloud-password-input" class="player-name-input cloud-text-input" placeholder="パスワード（6文字以上）" autocomplete="current-password" aria-label="パスワード">
+                </div>
+                <div class="control-row" style="margin-bottom:0;margin-top:8px;">
+                  <button type="button" class="btn btn-primary" id="btn-cloud-email-login">ログイン</button>
+                  <button type="button" class="btn" id="btn-cloud-email-register">新規登録</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ログイン済み時：ステータス・匿名昇格・ログアウト -->
+          <div class="cloud-logged-in" id="cloud-logged-in" style="display:none;">
+            <div class="cloud-account-bar">
+              <div class="cloud-account-info">
+                <span class="cloud-provider-badge" id="cloud-provider-badge">Google</span>
+                <span class="cloud-user-meta" id="cloud-user-meta">ログイン中</span>
+              </div>
+              <button type="button" class="btn btn-sm" id="btn-cloud-logout">ログアウト</button>
+            </div>
+
+            <!-- 匿名ゲスト中のみ表示：本アカウントへの引き継ぎ -->
+            <div class="card cloud-guest-upgrade" id="cloud-guest-upgrade" style="display:none;">
+              <div class="cloud-auth-card-title">本アカウントへ引き継ぐ（ゲスト利用中）</div>
+              <p class="cloud-auth-card-desc">現在の学習進捗・戦績・フレンドコードをそのまま保った状態で、Googleまたはメールアドレスへ連携できます。</p>
+              <div class="control-row" style="margin-bottom:10px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-cloud-link-google">Googleに連携して引き継ぐ</button>
+              </div>
+              <div class="cloud-link-email-row">
+                <input type="email" id="cloud-link-email" class="player-name-input cloud-text-input" placeholder="連携するメールアドレス" autocomplete="email" aria-label="連携するメールアドレス">
+                <input type="password" id="cloud-link-password" class="player-name-input cloud-text-input" placeholder="パスワード（6文字以上）" autocomplete="new-password" aria-label="連携するパスワード">
+                <button type="button" class="btn btn-sm" id="btn-cloud-link-email">メールに連携して引き継ぐ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
     <!-- 0-B. フレンド機能（登録・申請・一覧・戦績閲覧・直接招待） -->
@@ -1209,13 +1223,22 @@
   </section>
 </main>
 
-<script src="data.js"></script>
+<script src="data-common.js"></script>
+<script src="data-block1.js"></script>
+<script src="data-block2.js"></script>
+<script src="data-block3.js"></script>
+<script src="data-block4.js"></script>
+<script src="data-block5.js"></script>
+<script src="data-upcoming.js"></script>
 <script src="book.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
-<script src="game.js"></script>
+<script src="engine.js"></script>
+<script src="lesson-ui.js"></script>
+<script src="online.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
