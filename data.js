@@ -41,7 +41,12 @@ const GLOSSARY_DATA = {
   "確定石": "隅から連続して並び、終局まで絶対にひっくり返されない自分の石。33個以上作れば勝利が確定します。",
   "返し戻し": "自分の手で返した石の一部がむき出しになり、直後に相手から中割りで反撃されてしまうことです。",
   "開放度": "返した石の周囲8マスにある空きマスの合計数。0に近いほど良い手になりやすく、大きいほど悪手になりやすい目安です。",
-  "縦取り殺され": "序盤に縦方向へ石を並べて取りすぎた側が、相手に外側から囲まれて動けなくなる有名な定石パターン（通称：タテコロ）です。"
+  "縦取り殺され": "序盤に縦方向へ石を並べて取りすぎた側が、相手に外側から囲まれて動けなくなる有名な定石パターン（通称：タテコロ）です。",
+  "手止まり": "終盤の隅周辺などにできた最後の1マス空きを、自分の番で埋めること。実質2手分の手得と確定石の確保につながります。",
+  "余裕手": "相手は打てず自分だけが打てる空きマス。急いで打たずに温存すると、終盤の主導権を握りやすくなります。",
+  "偶数理論": "奇数空き（主に3マス空き）に自分から打ち、相手に偶数空きを打たせて最後の手止まりを取る終盤戦術です（主に白番で強力）。",
+  "逆偶数理論（奇数理論）": "主に黒番の終盤戦術。白が打てない奇数空きを最後まで温存し、白をパスさせて手止まりを奪う考え方です。",
+  "カウンティング": "残り2〜4マス空きなどの最終盤で、手筋に頼らず最終的な石数を実際に数えて最善手を選ぶことです。"
 };
 
 /* ---------- カリキュラム（Step1 初心者：ブロック1〜3 ／ Step2 初級：ブロック4〜12） ---------- */
@@ -2863,18 +2868,788 @@ const STEP2_CURRICULUM = {
       }
     },
 
-    /* ==================== ブロック5〜12：Step2 初級（準備中枠） ==================== */
+    /* ==================== ブロック5：先に少し終盤について（Step2 初級） ==================== */
     {
       id: "block-5",
       number: 5,
       step: 2,
       stepLabel: "Step2 初級",
       title: "先に少し終盤について",
-      status: "coming_soon",
-      description: "準備中（次回追加予定）",
-      units: [],
-      practice: null
+      status: "ready",
+      description: "手止まり・偶数理論・逆偶数理論・カウンティングなど、初級でもすぐ勝率が上がる終盤の基本戦術を学び、演習10問で定着させます。",
+      cpuPractice: {
+        buttonLabel: "学んだことを試してCPUと対戦する",
+        bannerText: "ブロック5目標：1マス空きの手止まり・3マス空き（偶数理論）・最終盤のカウンティングを意識して勝ち切ろう！",
+        level: 2,
+        showLiberty: false,
+        showMobility: true,
+        showDanger: false
+      },
+      units: [
+        {
+          id: "unit-5-1",
+          code: "5-1",
+          title: "オセロの終盤って意外に簡単？？",
+          sourceUrl: "https://bassy84.net/othello-syuban-kantan.html",
+          cards: [
+            {
+              id: "u5-1-c1",
+              heading: "終盤の全体像：空きマスは四隅の周辺に残りやすい",
+              body: "中盤まで互角に進んでいても、最後の10手前後（終盤）の打ち方を知っているだけで勝敗は大きく変わる。終盤は四隅の周辺に1〜3マス程度の空き領域が残ることが多く、いくつかの基本原則を押さえるだけで一気に勝ち切れるようになる。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-1-c2",
+              heading: "このブロックで学ぶ終盤の4本柱",
+              body: "初級段階でまずは次の4つを押さえよう。これだけでも終盤の逆転勝ち・逃げ切りが一気に増える。",
+              bullets: [
+                "最後の1マスを埋める（手止まりを打つ）",
+                "奇数空きに打つ（偶数理論・逆偶数理論）",
+                "相手に隅を取られても手止まりを打つ",
+                "残り2〜4マス空きになったら地道に数える（カウンティング）"
+              ],
+              listType: "ol",
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-1-c3",
+              heading: "具体例：1マス空き（g2）を埋める威力",
+              body: "黒番（初期：黒33−白29、残り2マス）。右上の1マス空き g2 を黒が埋めれば7石返して黒40−白24で圧勝する。逆に a8 に打って白に g2（4石返し）を譲ると黒31−白33で逆転負けしてしまう。終盤の1手の重みを盤面で確かめよう。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                "BBBBBBBB",
+                "BWBBBB.B",
+                "BWWWWWWB",
+                "BWWWWWWB",
+                "BWWBBWWB",
+                "BWWWWWWB",
+                "BBWWWWWB",
+                ".WBBBBBB"
+              ],
+              moves: null,
+              highlights: { good: ["g2"], bad: ["a8"] },
+              highlightCoords: ["好手: 黒g2（7石返し）", "悪手: 黒a8（白g2で逆転）"],
+              focusText: "注目: 黒g2なら黒40−白24で勝ち、黒a8だと白g2で黒31−白33の逆転負け",
+              checks: [
+                { coord: "g2", player: BLACK, legal: true, flips: 7 },
+                { coord: "a8", player: BLACK, legal: true, flips: 1 },
+                { after: [{ coord: "g2", player: BLACK }], coord: "a8", player: WHITE, legal: true, flips: 1 },
+                { after: [{ coord: "a8", player: BLACK }], coord: "g2", player: WHITE, legal: true, flips: 4 }
+              ]
+            }
+          ]
+        },
+        {
+          id: "unit-5-2",
+          code: "5-2",
+          title: "最後の1マスを埋める（手止まりを打つ）",
+          sourceUrl: "https://bassy84.net/othello-tedomari-utukoto.html",
+          cards: [
+            {
+              id: "u5-2-c1",
+              heading: "手止まりとは？なぜ重要なのか",
+              body: "終盤の隅周辺などにポツンとできた最後の1マス空きを自分の番で埋めることを「[[手止まり]]」と呼ぶ。自分が埋めればその領域の確定石を増やせて、しかも相手に別の場所を打たせられる。逆に放置して相手に埋められると、実質2手分の損になるうえ周辺の確定石まで失いやすい。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-2-c2",
+              heading: "具体盤面：1マス空き（h2）を確実に埋める",
+              body: "右上に1マス空き（h2）、左下に2マス空き（a8・b8）がある黒番。ここで黒は迷わず h2 の手止まりを打とう（4石返しで右辺がすべて黒の確定石になる）。もし左下の b8 に手を出すと、直後に白に h2（5石返し）を埋められて大きく損をする。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                "WWWWWWWB",
+                "WWBBBBB.",
+                "WWBWWBWW",
+                "WWBWWBWW",
+                "WWBBBWWW",
+                "WWBWWBWB",
+                "BBWWWWBB",
+                "..WWWWBB"
+              ],
+              moves: null,
+              highlights: { good: ["h2"], bad: ["b8"] },
+              highlightCoords: ["好手: 黒h2（手止まり）", "悪手: 黒b8（白h2を許す）"],
+              focusText: "注目: 黒h2で右辺を確定石にしつつ手止まりを確保",
+              checks: [
+                { coord: "h2", player: BLACK, legal: true, flips: 4 },
+                { coord: "b8", player: BLACK, legal: true, flips: 6 },
+                { after: [{ coord: "b8", player: BLACK }], coord: "h2", player: WHITE, legal: true, flips: 5 }
+              ]
+            },
+            {
+              id: "u5-2-c3",
+              heading: "例外：2箇所の1マス空きと「余裕手」",
+              body: "a1 と h8 の2箇所に1マス空きがある黒番。h8 は白からは打てない「[[余裕手]]」なので後回しにし、白も打てる a1 から先に埋めよう。黒 a1 のあと白は h8 に打てずパスになり、黒が連打で h8 も独り占めできる。先に h8 を打つと白に a1 の隅を奪われてしまう。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                ".WBBBBBB",
+                "BWWBBBBB",
+                "WWBBBBBB",
+                "WWWWBBBB",
+                "WWWWBBBB",
+                "WWWWBBBB",
+                "WWWWBBWW",
+                "WWWWBBW."
+              ],
+              moves: null,
+              highlights: { good: ["a1"], bad: ["h8"] },
+              highlightCoords: ["好手: 黒a1（白も打てる方から埋める）", "余裕手: h8（白は打てない）"],
+              focusText: "注目: 白はh8に打てないため、黒a1→白パス→黒h8の連打になる",
+              checks: [
+                { coord: "a1", player: BLACK, legal: true, flips: 2 },
+                { coord: "a1", player: WHITE, legal: true, flips: 1 },
+                { coord: "h8", player: BLACK, legal: true, flips: 3 },
+                { coord: "h8", player: WHITE, legal: false },
+                { after: [{ coord: "a1", player: BLACK }], coord: "h8", player: WHITE, legal: false },
+                { after: [{ coord: "h8", player: BLACK }], coord: "a1", player: WHITE, legal: true, flips: 1 }
+              ]
+            }
+          ]
+        },
+        {
+          id: "unit-5-3",
+          code: "5-3",
+          title: "偶数理論とは何か？（3マス空きを狙う）",
+          sourceUrl: "https://bassy84.net/othello-guusuu.html",
+          cards: [
+            {
+              id: "u5-3-c1",
+              heading: "基本：2マス空きは後から打つ方が得",
+              body: "隅の周辺にできた2マス空きは、先に打った側が直後に相手へ「手止まり（残り1マス）」を献上する形になりやすい。そのため2マス空きには極力自分から手を出さず、相手に先に打たせて自分が手止まりを取る方が圧倒的に石を残しやすい。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-3-c2",
+              heading: "具体盤面：3マス空きに先着する「偶数理論」",
+              body: "左上に2マス空き（a1・b1）、右下に3マス空き（h7・g8・h8）がある白番。ここで白は3マス空きの g8 に先着しよう。すると「2マス空き×2」の状態で黒に手番を渡せるため、黒がどちらに打っても白が両方の手止まり（a1 と h8）を回収できる。これが「[[偶数理論]]」だ。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: WHITE,
+              board: [
+                "..WBBBBB",
+                "WWBBBBBB",
+                "WBBBBBBB",
+                "WWBWWBBB",
+                "WWBBWBBB",
+                "WWBBBWWW",
+                "WWBBBWW.",
+                "WWBBBB.."
+              ],
+              moves: null,
+              highlights: { good: ["g8"], bad: ["b1"] },
+              highlightCoords: ["好手: 白g8（3マス空きに先着）", "悪手: 白b1（2マス空きに先着）"],
+              focusText: "注目: 白g8で「2マス空き×2」にして黒に渡すと、白が両方の手止まりを取れる",
+              checks: [
+                { coord: "g8", player: WHITE, legal: true, flips: 4 },
+                { coord: "b1", player: WHITE, legal: true, flips: 2 },
+                { coord: "a1", player: WHITE, legal: false },
+                { coord: "h7", player: WHITE, legal: false },
+                { coord: "h8", player: WHITE, legal: false },
+                { after: [{ coord: "g8", player: WHITE }, { coord: "b1", player: BLACK }], coord: "a1", player: WHITE, legal: true, flips: 2 },
+                { after: [{ coord: "g8", player: WHITE }, { coord: "h7", player: BLACK }], coord: "h8", player: WHITE, legal: true, flips: 1 }
+              ]
+            },
+            {
+              id: "u5-3-c3",
+              heading: "5・7マス空き／隅取りの罠／白番有利の理由",
+              body: "3マス空きだけでなく、5マス空きや7マス空きといった「奇数空き」でも考え方は同じ（自分から打って偶数空きに変えて渡す）。また2マス空きにある隅を欲張って先に取ると、手止まりを奪われて逆に負けるケースも多い。オセロは60手制なので途中パスがなければ白番のときに奇数空きが残りやすく、偶数理論は特に白番で強力な武器になる（黒番の対抗策は次単元で学ぶ）。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            }
+          ]
+        },
+        {
+          id: "unit-5-4",
+          code: "5-4",
+          title: "逆偶数理論（＝奇数理論）とは？",
+          sourceUrl: "https://bassy84.net/othello-kisuriron.html",
+          cards: [
+            {
+              id: "u5-4-c1",
+              heading: "黒番の切り札：逆偶数理論（奇数理論）",
+              body: "パスがなければ白番が偶数理論を使いやすいが、黒番にも強力な対抗戦術がある。それが「[[逆偶数理論（奇数理論）]]」。白が打てない奇数空き（3マス空きや中盤の1マス空き）ができたら、黒は自分から手を出さず最後まで温存する。すると最後に白が打てる場所を失ってパスになり、黒が手止まりと連打を奪える。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-4-c2",
+              heading: "具体盤面：白が打てない3マス空きを温存する",
+              body: "左上に1マス空き（a1）、右下に3マス空き（h7・g8・h8）がある黒番。右下の3マスはどれも白からは打てない。ここで黒が a1 を打って右下を温存すると、次の白番は打てる場所がなくパスになり、黒が右下3マス空きに先着して手止まりまで奪える。先に g8 へ手を出してしまうとパス誘発が消えて大損する。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                ".WBBBBBB",
+                "BWWBBBBB",
+                "WWBBBBBB",
+                "WWBBBBBB",
+                "WWBBBBBB",
+                "WWBBBBWW",
+                "WWBBBWW.",
+                "WWBBBW.."
+              ],
+              moves: null,
+              highlights: { good: ["a1"], bad: ["g8"] },
+              highlightCoords: ["好手: 黒a1（右下3マスを温存→白パス）", "悪手: 黒g8（温存を崩す）"],
+              focusText: "注目: 白は右下3マスに打てないため、黒a1で白をパスに追い込める",
+              checks: [
+                { coord: "a1", player: BLACK, legal: true, flips: 2 },
+                { coord: "g8", player: BLACK, legal: true, flips: 4 },
+                { coord: "h7", player: WHITE, legal: false },
+                { coord: "g8", player: WHITE, legal: false },
+                { coord: "h8", player: WHITE, legal: false },
+                { after: [{ coord: "a1", player: BLACK }], coord: "h7", player: WHITE, legal: false },
+                { after: [{ coord: "a1", player: BLACK }], coord: "g8", player: WHITE, legal: false },
+                { after: [{ coord: "a1", player: BLACK }], coord: "h8", player: WHITE, legal: false }
+              ]
+            },
+            {
+              id: "u5-4-c3",
+              heading: "温存の例外：詰んでしまうときは打ってOK",
+              body: "白が打てない3マス空きや中盤の1マス空きは温存するのが基本だが、例外もある。それを温存しようとしたせいで他にX打ちなどの大悪手しか打てなくなり詰んでしまう場合は、無理にこだわらず温存を捨てて打つ判断も大切。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            }
+          ]
+        },
+        {
+          id: "unit-5-5",
+          code: "5-5",
+          title: "相手に隅を取られても、手止まりは打つ！",
+          sourceUrl: "https://bassy84.net/othello-sumitoraretemo-tedomari.html",
+          cards: [
+            {
+              id: "u5-5-c1",
+              heading: "隅を取られた後こそ1マス空きを見逃さない",
+              body: "終盤に相手に隅を取られると、「どうせ隣の辺も取られるから」と諦めて1マス空きを放置してしまいがち。しかし相手も打てる1マス空きに手止まりを打てば、1手ぶん手数を稼いで相手に別の場所を打たせられるうえ、辺を丸ごと確定石にされる被害も防げる。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-5-c2",
+              heading: "具体盤面：隅を取られても b8 の手止まりを打つ",
+              body: "左下隅 a8 と右下隅 h8 を白に取られている黒番。下辺には1マス空き b8 が残っている。ここで黒が右上の g1 に手を出すと、直後に白 b8（5石返し）で下辺をすべて白の確定石にされてしまう。隅を取られていても、まずは b8 の手止まりを打って辺を守りつつ手数を稼ごう。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                "BBBBBB..",
+                "BBBBWWWW",
+                "BBBWWWWW",
+                "BBBWWWWW",
+                "BBBBWWWW",
+                "BBBBWWWW",
+                "BWWWWWWW",
+                "W.BBBBBW"
+              ],
+              moves: null,
+              highlights: { good: ["b8"], bad: ["g1"] },
+              highlightCoords: ["好手: 黒b8（手止まりで辺を守る）", "悪手: 黒g1（白b8で下辺5石を失う）"],
+              focusText: "注目: 隅a8・h8が白でも、黒b8の手止まりを打てば下辺5石を守りつつ手得できる",
+              checks: [
+                { coord: "b8", player: BLACK, legal: true, flips: 2 },
+                { coord: "g1", player: BLACK, legal: true, flips: 9 },
+                { after: [{ coord: "g1", player: BLACK }], coord: "b8", player: WHITE, legal: true, flips: 5 }
+              ]
+            },
+            {
+              id: "u5-5-c3",
+              heading: "例外：相手が打てない1マス空きなら温存",
+              body: "もし隅を取られた隣にできた1マス空きに「相手からは打てない」状態なら、急いで埋める必要はない。その場合は相手が打てない余裕手として温存しておき、終盤のパス回避や手番調整に使う方が得になる。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            }
+          ]
+        },
+        {
+          id: "unit-5-6",
+          code: "5-6",
+          title: "最終盤の勝ち方「カウンティング」",
+          sourceUrl: "https://bassy84.net/othello-counting.html",
+          cards: [
+            {
+              id: "u5-6-c1",
+              heading: "残り2〜4マス空きは「カウンティング」が最強",
+              body: "残り2〜4マス空きなどの最終盤では、偶数理論や隅取りといった一般的な手筋より、最終的な石数を実際に数える「[[カウンティング]]」が最も確実な勝ち方になる。次のルールを押さえると素早く数えられる。",
+              bullets: [
+                "今の自分の石数をスタート地点にする（全64マスなので33石以上になれば勝ち！）",
+                "自分が打つ手：置いた1石 ＋ 返した石数 だけ自分の石に足す",
+                "相手が打つ手：相手が置いた石自体は自分の石を減らさないため、相手に返された石数だけ自分の石から引く"
+              ],
+              listType: "ul",
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            },
+            {
+              id: "u5-6-c2",
+              heading: "具体盤面：残り2マス空き（隅を取ると負け！）",
+              body: "黒番（初期：黒31−白31、残り a1 と h5 の2マス）。隅 a1 を取ると黒+2（1石返し）のあと白 h5 で3石返され、黒30−白34で負けてしまう。一方、黒 h5 なら黒+3（2石返し）のあと白 a1 は1石返しに抑えられ、黒33−白31で逆転勝ち！実際に数えて確かめよう。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              turn: BLACK,
+              board: [
+                ".WBBBBBW",
+                "BBBBBBBB",
+                "WWBWWBBB",
+                "WWWBWWBB",
+                "WWWWBWW.",
+                "WWWWWBWB",
+                "WWWWWBBB",
+                "WWWWBBBB"
+              ],
+              moves: null,
+              highlights: { good: ["h5"], bad: ["a1"] },
+              highlightCoords: ["好手: 黒h5（最終 黒33−白31で勝ち）", "罠: 黒a1（最終 黒30−白34で負け）"],
+              focusText: "注目: 初期 黒31−白31。黒h5→白a1なら33−31で勝ち、黒a1→白h5なら30−34で負け",
+              checks: [
+                { coord: "h5", player: BLACK, legal: true, flips: 2 },
+                { coord: "a1", player: BLACK, legal: true, flips: 1 },
+                { after: [{ coord: "h5", player: BLACK }], coord: "a1", player: WHITE, legal: true, flips: 1 },
+                { after: [{ coord: "a1", player: BLACK }], coord: "h5", player: WHITE, legal: true, flips: 3 }
+              ]
+            },
+            {
+              id: "u5-6-c3",
+              heading: "残り3〜4マス以上の数え方のコツ",
+              body: "残り3マス空きでも「自分が1手打ったあと、残り2マスで相手が打つ一番厳しい手」を数えれば最善が見つかる。残り4マス以上になっても、非合法手や明らかな悪手は候補から外れるため、実戦ですべてのパターンを数え上げる必要はない。まずは残り2〜3マスで必ず数える習慣をつけよう。",
+              bullets: null,
+              listType: null,
+              collapsible: false,
+              collapsibleTitle: null,
+              noBoard: true,
+              turn: null,
+              board: null,
+              moves: null,
+              highlights: null,
+              highlightCoords: [],
+              focusText: ""
+            }
+          ]
+        }
+      ],
+      practice: {
+        id: "practice-5",
+        title: "全体レベルUP・終盤演習問題",
+        sourceUrl: "https://bassy84.net/othello.zentai-ensyuu1.html",
+        questions: [
+          {
+            id: "p5-1",
+            code: "5-1",
+            title: "問題 5-1",
+            type: "board",
+            turn: BLACK,
+            note: "右上に1マス空き、左下に2マス空きがある黒番です。終盤の基本に沿って最善手を選んでください。",
+            board: [
+              "BBWWWWB.",
+              "BBBBBBWW",
+              "BBBBBBWB",
+              "BBWWWBWB",
+              "BBWWBWWB",
+              "BBBWWBWB",
+              "BBWWWWBB",
+              "..BBBBBB"
+            ],
+            moves: null,
+            highlights: null,
+            answer: "h1",
+            highlightCoords: ["h1", "b8"],
+            explanation: "正解は h1 です。右上の1マス空き（手止まり）を確実に埋めることで、隅と右辺の確定石を確保しながら2マス空き（a8・b8）の対応を白に押し付けられます。b8 に打つと白に h1 を奪われてしまいます。",
+            checks: [
+              { coord: "h1", player: BLACK, legal: true, flips: 2 },
+              { coord: "b8", player: BLACK, legal: true, flips: 2 },
+              { after: [{ coord: "b8", player: BLACK }], coord: "h1", player: WHITE, legal: true, flips: 1 }
+            ]
+          },
+          {
+            id: "p5-2",
+            code: "5-2",
+            title: "問題 5-2",
+            type: "board",
+            turn: WHITE,
+            note: "左上（a1）と右下（h8）の2箇所に1マス空きがある白番です。どちらから埋めるべきでしょう？",
+            board: [
+              ".BWWWWWW",
+              "BBWWWWWW",
+              "WWWWBBBB",
+              "WWWWBBBB",
+              "WWWWBBBB",
+              "WWWWWWBB",
+              "WWWWWWBW",
+              "WWWWWWB."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "h8",
+            highlightCoords: ["h8", "a1"],
+            explanation: "正解は h8 です。a1 は黒からは打てない「余裕手」なので後回しにし、黒も打てる h8 から先に埋めます。白 h8 のあと黒は a1 に打てずパスになり、白が連打で a1 も獲得できます。",
+            checks: [
+              { coord: "h8", player: WHITE, legal: true, flips: 2 },
+              { coord: "h8", player: BLACK, legal: true, flips: 1 },
+              { coord: "a1", player: WHITE, legal: true, flips: 3 },
+              { coord: "a1", player: BLACK, legal: false },
+              { after: [{ coord: "h8", player: WHITE }], coord: "a1", player: BLACK, legal: false }
+            ]
+          },
+          {
+            id: "p5-3",
+            code: "5-3",
+            title: "問題 5-3",
+            type: "board",
+            turn: WHITE,
+            note: "右上に2マス空き（g1・h1）、左下に3マス空き（a7・a8・b8）がある白番です。偶数理論を使って打ってください。",
+            board: [
+              "BBBBBW..",
+              "BBBBBBWW",
+              "BBBBBBBW",
+              "BBBWBBBW",
+              "WWBBBBBW",
+              "WWBBBBBW",
+              ".WBBBBBW",
+              "..BBWWWW"
+            ],
+            moves: null,
+            highlights: null,
+            answer: "b8",
+            highlightCoords: ["b8", "g1"],
+            explanation: "正解は b8 です。3マス空き（奇数空き）に先着することで「2マス空き×2」の状態で黒に手番を渡せます。黒が右上・左下のどちらに打っても、白が両方の手止まりを取れる偶数理論の基本形です。",
+            checks: [
+              { coord: "b8", player: WHITE, legal: true, flips: 7 },
+              { coord: "g1", player: WHITE, legal: true, flips: 2 },
+              { coord: "h1", player: WHITE, legal: false },
+              { coord: "a7", player: WHITE, legal: false },
+              { coord: "a8", player: WHITE, legal: false }
+            ]
+          },
+          {
+            id: "p5-4",
+            code: "5-4",
+            title: "問題 5-4",
+            type: "board",
+            turn: WHITE,
+            note: "左上に4マス空き（a1・b1・a2・b2）、右下に3マス空き（h7・g8・h8）がある白番です。",
+            board: [
+              "..WBBBBB",
+              "..WBBBBB",
+              "WWBBBBBB",
+              "WWBWWBBB",
+              "WWBBWBBB",
+              "WWBBBWWW",
+              "WWBBBWW.",
+              "WWBBBB.."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "g8",
+            highlightCoords: ["g8", "b2"],
+            explanation: "正解は g8 です。左上は4マス空き（偶数空き）なので自分から手を出すと不利になります。まずは3マス空き（奇数空き）の g8 に先着して「4マス空き＋2マス空き」の偶数領域2つで黒に渡しましょう。",
+            checks: [
+              { coord: "g8", player: WHITE, legal: true, flips: 4 },
+              { coord: "b2", player: WHITE, legal: true, flips: 1 },
+              { coord: "a1", player: WHITE, legal: false },
+              { coord: "b1", player: WHITE, legal: false },
+              { coord: "a2", player: WHITE, legal: false },
+              { coord: "h7", player: WHITE, legal: false },
+              { coord: "h8", player: WHITE, legal: false }
+            ]
+          },
+          {
+            id: "p5-5",
+            code: "5-5",
+            title: "問題 5-5",
+            type: "board",
+            turn: WHITE,
+            note: "左上隅 a1 が今すぐ取れる白番ですが、右下に3マス空きがあります。罠を見抜いて最善手を選んでください。",
+            board: [
+              "..WBBBBB",
+              "BBBBBBBB",
+              "WBBBBBBB",
+              "WWBWWBBB",
+              "WWBBWBBB",
+              "WWBBBWWW",
+              "WWBBBWW.",
+              "WWBBBB.."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "g8",
+            highlightCoords: ["g8", "a1"],
+            explanation: "正解は g8 です。黒は a1 に打てないため、白が今すぐ隅 a1 に飛びつく必要はありません。先に3マス空きの g8 を打って偶数理論をキープすれば、黒が b1 を打ったあとに白が a1 の隅を手止まりで取れます。",
+            checks: [
+              { coord: "g8", player: WHITE, legal: true, flips: 4 },
+              { coord: "a1", player: WHITE, legal: true, flips: 3 },
+              { coord: "a1", player: BLACK, legal: false },
+              { after: [{ coord: "g8", player: WHITE }], coord: "a1", player: BLACK, legal: false },
+              { after: [{ coord: "g8", player: WHITE }, { coord: "b1", player: BLACK }], coord: "a1", player: WHITE, legal: true, flips: 3 }
+            ]
+          },
+          {
+            id: "p5-6",
+            code: "5-6",
+            title: "問題 5-6",
+            type: "board",
+            turn: BLACK,
+            note: "右上に1マス空き（h1）、左下に白が打てない3マス空き（a7・a8・b8）がある黒番です。",
+            board: [
+              "BBBBBBW.",
+              "BBBBBBWB",
+              "BBBBBBWW",
+              "BBBBBBWW",
+              "BBBBBBWW",
+              "WWBBBBWW",
+              ".WWBBBWW",
+              "..WBBBWW"
+            ],
+            moves: null,
+            highlights: null,
+            answer: "h1",
+            highlightCoords: ["h1", "a7", "b8"],
+            explanation: "正解は h1 です。逆偶数理論の基本！白は左下3マス（a7・a8・b8）のどこにも打てないため、黒は左下を温存して h1 を打ちます。すると白がパスになり、黒が左下3マス空きに先着して手止まりまで奪えます。",
+            checks: [
+              { coord: "h1", player: BLACK, legal: true, flips: 2 },
+              { coord: "a7", player: BLACK, legal: true, flips: 4 },
+              { coord: "b8", player: BLACK, legal: true, flips: 4 },
+              { coord: "a7", player: WHITE, legal: false },
+              { coord: "a8", player: WHITE, legal: false },
+              { coord: "b8", player: WHITE, legal: false },
+              { after: [{ coord: "h1", player: BLACK }], coord: "a7", player: WHITE, legal: false },
+              { after: [{ coord: "h1", player: BLACK }], coord: "a8", player: WHITE, legal: false },
+              { after: [{ coord: "h1", player: BLACK }], coord: "b8", player: WHITE, legal: false }
+            ]
+          },
+          {
+            id: "p5-7",
+            code: "5-7",
+            title: "問題 5-7",
+            type: "board",
+            turn: BLACK,
+            note: "上辺に白が打てない1マス空き（c1）があります。中盤の逆偶数理論を意識して最善手を選んでください。",
+            board: [
+              "WW.WWW..",
+              "WWWWW...",
+              "..BBBB..",
+              "..BBBB..",
+              "..BBWB..",
+              "..BB.B..",
+              "...BBB..",
+              "........"
+            ],
+            moves: null,
+            highlights: null,
+            answer: "e6",
+            highlightCoords: ["e6", "c1"],
+            explanation: "正解は e6 です。上辺の c1 は白が打てない貴重な1マス空き（余裕手）なので終盤まで温存し、今は開放度0のきれいな中割りである e6 を打つのがベストです。",
+            checks: [
+              { coord: "e6", player: BLACK, legal: true, flips: 1, liberty: 0 },
+              { coord: "c1", player: BLACK, legal: true, flips: 2 },
+              { coord: "c1", player: WHITE, legal: false },
+              { after: [{ coord: "e6", player: BLACK }], coord: "c1", player: WHITE, legal: false }
+            ]
+          },
+          {
+            id: "p5-8",
+            code: "5-8",
+            title: "問題 5-8",
+            type: "board",
+            turn: WHITE,
+            note: "上辺の両隅（a1・h1）を黒に取られており、上辺に1マス空き（b1）が残っている白番です。",
+            board: [
+              "B.WWWWWB",
+              "WBBBBBBB",
+              "WWBBBBBB",
+              "WWWWBBBB",
+              "WWWWBBBB",
+              "WWWWBBBB",
+              "WWWWBBBB",
+              "WWWWWW.."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "b1",
+            highlightCoords: ["b1", "g8"],
+            explanation: "正解は b1 です。隅を取られていても、黒も打てる1マス空き（b1）を放置して右下（g8・h8）に打つと、黒 b1 で上辺5石を丸ごと黒の確定石にされてしまいます。まずは b1 の手止まりを打って上辺を守りつつ手数を稼ぎましょう。",
+            checks: [
+              { coord: "b1", player: WHITE, legal: true, flips: 1 },
+              { coord: "g8", player: WHITE, legal: true, flips: 8 },
+              { after: [{ coord: "g8", player: WHITE }], coord: "b1", player: BLACK, legal: true, flips: 5 }
+            ]
+          },
+          {
+            id: "p5-9",
+            code: "5-9",
+            title: "問題 5-9",
+            type: "board",
+            turn: BLACK,
+            note: "残り2マス空き（初期：黒31−白31）の黒番です。カウンティングで最終石数を数えて勝ち手を選んでください。",
+            board: [
+              "BBB.BBBW",
+              "BBBWBBBB",
+              "BBBWBBBB",
+              "BWWBWWBB",
+              "WWWWBWWB",
+              "WWWWWBWW",
+              "WWWWWWBB",
+              "WWWWBBW."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "d1",
+            highlightCoords: ["d1", "h8"],
+            explanation: "正解は d1 です。初期は黒31−白31。もし隅 h8 を取ると黒+2（1石返し→33−30）のあと白 d1 で3石返され黒30−白34で負けます。一方、黒 d1 なら黒+3（2石返し→34−29）のあと白 h8 は1石返しに収まり、黒33−白31で勝ち切れます！",
+            checks: [
+              { coord: "d1", player: BLACK, legal: true, flips: 2 },
+              { coord: "h8", player: BLACK, legal: true, flips: 1 },
+              { after: [{ coord: "d1", player: BLACK }], coord: "h8", player: WHITE, legal: true, flips: 1 },
+              { after: [{ coord: "h8", player: BLACK }], coord: "d1", player: WHITE, legal: true, flips: 3 }
+            ]
+          },
+          {
+            id: "p5-10",
+            code: "5-10",
+            title: "問題 5-10",
+            type: "board",
+            turn: WHITE,
+            note: "残り3マス空き（初期：黒31−白30）の白番です。2つの隅が空いていますが、カウンティングで唯一勝てる手を見つけてください。",
+            board: [
+              ".WBBBBBB",
+              "BWBBBBWB",
+              "WBWBBBWB",
+              "BBBWBBWB",
+              "BBWBWWWB",
+              "WWWWBWWW",
+              "WWWWWBWB",
+              "WWWWWB.."
+            ],
+            moves: null,
+            highlights: null,
+            answer: "g8",
+            highlightCoords: ["g8", "a1", "h8"],
+            explanation: "正解は g8 です。初期は黒31−白30。白 a1（1石）だと黒 g8（6石）→白 h8（4石）で黒33−白31の負け、白 h8（1石）でも黒 g8（6石）→白 a1（1石）で黒36−白28の負けになります。白 g8（1石→30−32）なら黒は h8 に打てず a1（1石→32−31）一択となり、白 h8（1石）で黒31−白33の逆転勝ちです！",
+            checks: [
+              { coord: "g8", player: WHITE, legal: true, flips: 1 },
+              { coord: "a1", player: WHITE, legal: true, flips: 1 },
+              { coord: "h8", player: WHITE, legal: true, flips: 1 },
+              { after: [{ coord: "g8", player: WHITE }], coord: "h8", player: BLACK, legal: false },
+              { after: [{ coord: "g8", player: WHITE }, { coord: "a1", player: BLACK }], coord: "h8", player: WHITE, legal: true, flips: 1 },
+              { after: [{ coord: "a1", player: WHITE }], coord: "g8", player: BLACK, legal: true, flips: 6 },
+              { after: [{ coord: "a1", player: WHITE }, { coord: "g8", player: BLACK }], coord: "h8", player: WHITE, legal: true, flips: 4 },
+              { after: [{ coord: "h8", player: WHITE }], coord: "g8", player: BLACK, legal: true, flips: 6 }
+            ]
+          }
+        ]
+      }
     },
+
+    /* ==================== ブロック6〜12：Step2 初級（準備中枠） ==================== */
     {
       id: "block-6",
       number: 6,

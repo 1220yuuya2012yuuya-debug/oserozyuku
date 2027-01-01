@@ -160,7 +160,8 @@ header {
   padding: 8px 20px;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   min-height: 52px;
 }
 
@@ -3663,6 +3664,28 @@ select.ctrl-select.ctrl-select-sm {
   white-space: nowrap;
 }
 
+.player-name-input.is-error {
+  border-color: var(--danger);
+  background: var(--danger-soft-bg);
+}
+
+.player-name-error {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--danger-soft-bg);
+  border-left: 3px solid var(--danger);
+  color: var(--danger-soft-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.online-name-error {
+  flex: 1 1 100%;
+  margin-top: 2px;
+}
+
 @media (max-width: 768px) {
   .online-panel {
     padding: 9px 11px;
@@ -3736,5 +3759,686 @@ select.ctrl-select.ctrl-select-sm {
 
   .score-num {
     font-size: 1.25rem;
+  }
+}
+
+/* ==================== マイページ・プロフィール・共通アバター ==================== */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.header-profile-btn {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header-profile-btn:active {
+  border-color: var(--accent);
+}
+
+.header-profile-btn.active {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft-border);
+  outline-offset: 1px;
+}
+
+/* 共通丸型アバター（正円固定・フラット） */
+.avatar-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-inset);
+  border: 1.5px solid var(--border);
+  color: #ffffff;
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-circle .avatar-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+}
+
+.avatar-othello-mark {
+  width: 60%;
+  height: 60%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #181b1e 50%, #f8f9f7 50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  display: inline-block;
+  box-sizing: border-box;
+}
+
+.avatar-header {
+  width: 100%;
+  height: 100%;
+  border: none;
+  font-size: 1.1rem;
+}
+
+.avatar-lg {
+  width: 68px;
+  height: 68px;
+  font-size: 2rem;
+  border-width: 2px;
+}
+
+.avatar-hud {
+  width: 28px;
+  height: 28px;
+  font-size: 0.96rem;
+}
+
+.avatar-peer {
+  width: 36px;
+  height: 36px;
+  font-size: 1.2rem;
+}
+
+/* オンライン対局中：対戦相手プロフィールカード */
+.online-peer-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+
+.online-peer-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.online-peer-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.online-peer-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.online-peer-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.online-peer-bio {
+  font-size: 0.78rem;
+  color: var(--text-sub);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* マイページ：プロフィールカード＆編集フォーム */
+.profile-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--accent-soft-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.profile-preview-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-preview-name {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.profile-preview-bio {
+  font-size: 0.86rem;
+  color: var(--text-main);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.profile-preview-bio.is-empty {
+  color: var(--text-sub);
+  font-size: 0.82rem;
+}
+
+.profile-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.profile-fields-card,
+.profile-avatar-card {
+  margin-bottom: 0;
+}
+
+.profile-field {
+  margin-bottom: 14px;
+}
+
+.profile-field:last-child {
+  margin-bottom: 0;
+}
+
+.profile-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.profile-field-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.profile-text-input {
+  width: 100%;
+  background: var(--bg-panel);
+}
+
+.profile-field-hint {
+  font-size: 0.75rem;
+  color: var(--text-sub);
+  margin-top: 5px;
+}
+
+.profile-avatar-mode-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--bg-panel);
+  color: var(--text-sub);
+  border: 1px solid var(--border);
+}
+
+.profile-avatar-mode-badge.is-custom {
+  background: var(--info-soft-bg);
+  color: var(--info-soft-text);
+  border-color: var(--info-soft-border);
+}
+
+.profile-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.profile-sub-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin-bottom: 7px;
+}
+
+.profile-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.profile-icon-btn {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.profile-icon-btn:active {
+  background: var(--bg-hover);
+}
+
+.profile-icon-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft-bg);
+  outline: 2px solid var(--accent-soft-border);
+  outline-offset: -1px;
+}
+
+.profile-color-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.profile-color-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.profile-color-btn.active {
+  border-color: var(--bg-panel);
+  outline: 2.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.profile-color-btn.active::after {
+  content: "✓";
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 820px) {
+  .profile-edit-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .brand {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .brand > span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-profile-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .avatar-header {
+    font-size: 1rem;
+  }
+
+  .avatar-lg {
+    width: 54px;
+    height: 54px;
+    font-size: 1.6rem;
+  }
+
+  .avatar-hud {
+    width: 24px;
+    height: 24px;
+    font-size: 0.82rem;
+  }
+
+  .avatar-peer {
+    width: 32px;
+    height: 32px;
+    font-size: 1.05rem;
+  }
+
+  .mini-disc {
+    width: 14px;
+    height: 14px;
+  }
+
+  .player-info {
+    gap: 5px;
+  }
+
+  .profile-preview-card {
+    padding: 11px 12px;
+    gap: 11px;
+  }
+
+  .profile-preview-name {
+    font-size: 1rem;
+  }
+
+  .profile-icon-grid {
+    gap: 6px;
+  }
+
+  .profile-icon-btn {
+    font-size: 1.1rem;
+  }
+
+  .profile-color-btn {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* ==================== アカウント・クラウド同期（マイページ上部） ==================== */
+.cloud-panel {
+  border-color: var(--info-soft-border);
+}
+
+.cloud-sync-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.cloud-sync-badge.is-synced {
+  background: var(--ok-soft-bg);
+  border-color: var(--ok-soft-border);
+  color: var(--ok-soft-text);
+}
+
+.cloud-sync-badge.is-working {
+  background: var(--info-soft-bg);
+  border-color: var(--info-soft-border);
+  color: var(--info-soft-text);
+}
+
+.cloud-sync-badge.is-offline {
+  background: var(--warn-soft-bg);
+  border-color: var(--warn-soft-border);
+  color: var(--warn-soft-text);
+}
+
+.cloud-sync-badge.is-error {
+  background: var(--danger-soft-bg);
+  border-color: var(--danger-soft-border);
+  color: var(--danger-soft-text);
+}
+
+.cloud-logged-out,
+.cloud-logged-in {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cloud-auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.cloud-auth-card {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-auth-card-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.cloud-auth-card-desc {
+  font-size: 0.8rem;
+  color: var(--text-sub);
+  line-height: 1.45;
+}
+
+.cloud-auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cloud-email-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cloud-text-input {
+  width: 100%;
+  background: var(--bg-panel);
+  font-weight: 600;
+}
+
+.cloud-account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+
+.cloud-account-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.cloud-provider-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--accent-soft-bg);
+  border: 1px solid var(--accent-soft-border);
+  color: var(--accent-soft-text);
+  white-space: nowrap;
+}
+
+.cloud-provider-badge.is-guest {
+  background: var(--warn-soft-bg);
+  border-color: var(--warn-soft-border);
+  color: var(--warn-soft-text);
+}
+
+.cloud-user-meta {
+  font-size: 0.82rem;
+  color: var(--text-main);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.cloud-friend-box {
+  background: var(--bg-card);
+  border: 1.5px solid var(--accent-soft-border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cloud-friend-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.cloud-friend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cloud-friend-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--text-main);
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud-guest-upgrade {
+  margin-bottom: 0;
+  border-color: var(--warn-soft-border);
+  background: var(--bg-inset);
+}
+
+.cloud-link-email-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ==================== 設定画面：2分割リセットカード ==================== */
+.btn-warn {
+  border-color: var(--warn-soft-border);
+  color: var(--warn-soft-text);
+  background: var(--warn-soft-bg);
+}
+
+.reset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.reset-card {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  border-color: var(--warn-soft-border);
+}
+
+.reset-card-danger {
+  border-color: var(--danger-soft-border);
+}
+
+.reset-card-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.reset-card-desc {
+  font-size: 0.81rem;
+  color: var(--text-sub);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.reset-card-desc strong {
+  color: var(--text-main);
+}
+
+@media (max-width: 820px) {
+  .cloud-auth-grid,
+  .reset-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cloud-link-email-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .cloud-friend-code {
+    font-size: 1.1rem;
+    padding: 3px 10px;
+  }
+
+  .cloud-account-bar {
+    padding: 9px 10px;
+  }
+
+  .reset-card .btn {
+    width: 100%;
+    text-align: center;
   }
 }

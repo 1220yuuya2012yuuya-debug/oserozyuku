@@ -8,6 +8,32 @@ const DIRS = [
   [ 1, -1], [ 1, 0], [ 1, 1]
 ];
 
+// ▼ ここに禁止したい名前（NGワード）をカンマ区切りで追加してください
+const NG_PLAYER_NAMES = ["木戸","りょうま","りんご","リンゴ"
+  // 例: "ngword1", "ngword2"
+];
+
+function normalizePlayerNameForNg(name) {
+  if (typeof name !== "string") return "";
+  return name
+    .replace(/[\s\u3000]+/g, "")
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[\u30A1-\u30F6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .toLowerCase();
+}
+
+function isNgPlayerName(name) {
+  const normalizedName = normalizePlayerNameForNg(name);
+  if (!normalizedName || !Array.isArray(NG_PLAYER_NAMES) || NG_PLAYER_NAMES.length === 0) {
+    return false;
+  }
+  return NG_PLAYER_NAMES.some(word => {
+    if (typeof word !== "string") return false;
+    const normalizedWord = normalizePlayerNameForNg(word);
+    return normalizedWord.length > 0 && normalizedName.includes(normalizedWord);
+  });
+}
+
 const Othello = {
   opponent(player) {
     return player === BLACK ? WHITE : BLACK;
@@ -492,6 +518,12 @@ const OthelloAI = {
       description: "Lv2〜3ベースで手ごわく打ってきます。返し戻しを避け、開放度と着手可能数を意識して中割りを徹底すればしっかり競り勝てます。",
       goalText: "むき出しになりにくい中割り・開放度と着手可能数を意識して競り勝とう",
       strategy: "pickStep3Block4"
+    },
+    "block-5": {
+      name: "終盤うっかりCPU",
+      description: "序〜中盤はLv2相当で手堅く打ちますが、終盤（残り14マス以下）になると偶数空きに先に手を出したり手止まりを後回しにすることがあります。偶数理論・逆偶数理論・カウンティングを実践して勝ち切りましょう。",
+      goalText: "1マス空きの手止まり・3マス空き（偶数理論）・最終盤のカウンティングを意識して勝ち切ろう！",
+      strategy: "pickStep3Block5"
     }
   },
 
@@ -584,6 +616,80 @@ const OthelloAI = {
       const val = this.alphaBeta(next, depth, -Infinity, Infinity, opp, player) + libBonus + Math.random() * noiseRange;
       if (val > bestScore) {
         bestScore = val;
+        bestMove = m;
+      }
+    }
+    return bestMove;
+  },
+
+  // 指定マスを含む空きマス連結領域（8方向隣接）のマス数を数える（最大64）
+  getEmptyRegionSize(board, startR, startC) {
+    if (!Othello.inBounds(startR, startC) || board[startR][startC] !== EMPTY) return 0;
+    const visited = new Uint8Array(64);
+    const queue = [[startR, startC]];
+    visited[startR * 8 + startC] = 1;
+    let count = 0;
+
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      count++;
+      for (const [dr, dc] of DIRS) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (!Othello.inBounds(nr, nc) || board[nr][nc] !== EMPTY) continue;
+        const idx = nr * 8 + nc;
+        if (visited[idx]) continue;
+        visited[idx] = 1;
+        queue.push([nr, nc]);
+      }
+    }
+    return count;
+  },
+
+  // ブロック5：終盤うっかりCPU（序〜中盤はLv2、終盤は偶数空き先着・手止まり後回し等が出やすい）
+  pickStep3Block5(board, player, moves) {
+    const { empty } = Othello.countDiscs(board);
+    if (empty > 14) {
+      return this.pickLv2(board, player, moves);
+    }
+
+    const dangerMap = Othello.getDangerMap(board);
+    const opp = Othello.opponent(player);
+    const hasNonSingleMove = moves.some(m => this.getEmptyRegionSize(board, m.r, m.c) !== 1);
+    const deferSingle = hasNonSingleMove && Math.random() < 0.75;
+
+    let bestScore = -Infinity;
+    let bestMove = moves[0];
+
+    for (const m of moves) {
+      const key = `${m.r},${m.c}`;
+      const lib = Othello.calcLiberty(board, m.r, m.c, m.flips);
+      const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
+      const oppMob = Othello.getValidMoves(next, opp).length;
+      const isCorner = (m.r === 0 || m.r === 7) && (m.c === 0 || m.c === 7);
+
+      let score = -lib * 5 - oppMob * 2.5 + m.flips.length * 1.5;
+      if (isCorner) score += 110;
+      else if (dangerMap[key] === "X") score -= 65;
+      else if (dangerMap[key] === "C") score -= 28;
+
+      const regionSize = this.getEmptyRegionSize(board, m.r, m.c);
+      if (empty <= 3) {
+        if (isCorner) score += 60;
+        score += Math.random() * 28;
+      } else {
+        if (regionSize === 2 || regionSize === 4) {
+          score += 45;
+        } else if (regionSize === 1 && deferSingle) {
+          score -= 40;
+        } else if (regionSize === 3) {
+          score -= 10;
+        }
+        score += Math.random() * 6;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
         bestMove = m;
       }
     }
@@ -1001,6 +1107,9 @@ const HomeApp = {
     }
     if (currentActiveTab === "home") {
       this.render();
+    }
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.scheduleSave();
     }
   },
 
@@ -1480,6 +1589,9 @@ const RecordsApp = {
     if (result === "win" || result === "loss" || result === "draw") {
       this.playRecords.levels[lvKey][result] += 1;
       this.savePlayRecords();
+      if (typeof CloudSync !== "undefined") {
+        CloudSync.scheduleSave();
+      }
       if (currentActiveTab === "records") {
         this.render();
       }
@@ -1684,6 +1796,708 @@ const RecordsApp = {
   }
 };
 
+/* -------------------- マイページ・プロフィール管理（#tab-records 上部） -------------------- */
+const ProfileApp = {
+  STORAGE_KEY: "othello_user_profile_v1",
+  LEGACY_NAME_KEY: "othello_player_name_v1",
+  DEFAULT_NAME: "あなた",
+  MAX_NAME_LEN: 12,
+  MAX_BIO_LEN: 40,
+  AVATAR_SIZE: 128,
+  MAX_DATA_URL_LEN: 80000,
+  PRESET_ICONS: [
+    { id: "othello", label: "オセロ石", kind: "othello", glyph: "" },
+    { id: "crown",   label: "王冠",     kind: "emoji",   glyph: "👑" },
+    { id: "cat",     label: "ネコ",     kind: "emoji",   glyph: "🐱" },
+    { id: "dog",     label: "イヌ",     kind: "emoji",   glyph: "🐶" },
+    { id: "fox",     label: "キツネ",   kind: "emoji",   glyph: "🦊" },
+    { id: "panda",   label: "パンダ",   kind: "emoji",   glyph: "🐼" },
+    { id: "owl",     label: "フクロウ", kind: "emoji",   glyph: "🦉" },
+    { id: "fire",    label: "炎",       kind: "emoji",   glyph: "🔥" },
+    { id: "bolt",    label: "雷",       kind: "emoji",   glyph: "⚡" },
+    { id: "clover",  label: "クローバー", kind: "emoji", glyph: "🍀" },
+    { id: "star",    label: "星",       kind: "emoji",   glyph: "⭐" },
+    { id: "target",  label: "的",       kind: "emoji",   glyph: "🎯" }
+  ],
+  PRESET_COLORS: [
+    { id: "emerald", color: "#0f8a5f", label: "エメラルド" },
+    { id: "blue",    color: "#0284c7", label: "ブルー" },
+    { id: "indigo",  color: "#4f46e5", label: "インディゴ" },
+    { id: "purple",  color: "#9333ea", label: "パープル" },
+    { id: "rose",    color: "#e11d48", label: "ローズ" },
+    { id: "orange",  color: "#ea580c", label: "オレンジ" },
+    { id: "amber",   color: "#ca8a04", label: "アンバー" },
+    { id: "slate",   color: "#334155", label: "スレート" }
+  ],
+  CPU_AVATAR: { type: "special", glyph: "🤖", bg: "#475569" },
+  DEFAULT_PEER_AVATAR: { type: "preset", iconId: "othello", bg: "#334155" },
+  state: {
+    name: "",
+    bio: "",
+    avatar: {
+      type: "preset",
+      iconId: "othello",
+      bg: "#0f8a5f",
+      dataUrl: ""
+    }
+  },
+
+  init() {
+    this.loadProfile();
+    this.buildPickers();
+    this.bindEvents();
+    this.renderAll();
+  },
+
+  sanitizeName(raw) {
+    if (typeof raw !== "string") return "";
+    return raw.trim().slice(0, this.MAX_NAME_LEN);
+  },
+
+  sanitizeBio(raw, doTrim = true) {
+    if (typeof raw !== "string") return "";
+    let out = raw.replace(/[\r\n]+/g, " ");
+    if (doTrim) out = out.trim();
+    return out.slice(0, this.MAX_BIO_LEN);
+  },
+
+  isValidIconId(iconId) {
+    return this.PRESET_ICONS.some(item => item.id === iconId);
+  },
+
+  isValidBgColor(color) {
+    return this.PRESET_COLORS.some(item => item.color === color);
+  },
+
+  isValidCustomDataUrl(url) {
+    if (typeof url !== "string" || url.length === 0 || url.length > this.MAX_DATA_URL_LEN) {
+      return false;
+    }
+    return /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(url);
+  },
+
+  pickRandomPreset(excludeIconId = null, excludeBg = null) {
+    let icon = this.PRESET_ICONS[Math.floor(Math.random() * this.PRESET_ICONS.length)];
+    let col = this.PRESET_COLORS[Math.floor(Math.random() * this.PRESET_COLORS.length)];
+    for (let i = 0; i < 6; i++) {
+      if (icon.id !== excludeIconId || col.color !== excludeBg) break;
+      icon = this.PRESET_ICONS[Math.floor(Math.random() * this.PRESET_ICONS.length)];
+      col = this.PRESET_COLORS[Math.floor(Math.random() * this.PRESET_COLORS.length)];
+    }
+    return { iconId: icon.id, bg: col.color };
+  },
+
+  getName() {
+    const cleaned = this.sanitizeName(this.state.name);
+    return cleaned || this.DEFAULT_NAME;
+  },
+
+  getBio() {
+    return this.sanitizeBio(this.state.bio, true);
+  },
+
+  getAvatar() {
+    return this.state.avatar;
+  },
+
+  getOutgoingAvatar() {
+    const av = this.state.avatar;
+    if (av.type === "custom" && this.isValidCustomDataUrl(av.dataUrl)) {
+      return { type: "custom", dataUrl: av.dataUrl };
+    }
+    return {
+      type: "preset",
+      iconId: this.isValidIconId(av.iconId) ? av.iconId : this.PRESET_ICONS[0].id,
+      bg: this.isValidBgColor(av.bg) ? av.bg : this.PRESET_COLORS[0].color
+    };
+  },
+
+  sanitizeRemoteAvatar(raw) {
+    if (!raw || typeof raw !== "object") {
+      return { ...this.DEFAULT_PEER_AVATAR };
+    }
+    if (raw.type === "custom" && this.isValidCustomDataUrl(raw.dataUrl)) {
+      return { type: "custom", dataUrl: raw.dataUrl };
+    }
+    if (raw.type === "preset" && this.isValidIconId(raw.iconId) && this.isValidBgColor(raw.bg)) {
+      return { type: "preset", iconId: raw.iconId, bg: raw.bg };
+    }
+    return { ...this.DEFAULT_PEER_AVATAR };
+  },
+
+  loadProfile() {
+    let loaded = false;
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          const cleanName = this.sanitizeName(parsed.name);
+          const cleanBio = this.sanitizeBio(parsed.bio, true);
+          this.state.name = (cleanName && !isNgPlayerName(cleanName)) ? cleanName : "";
+          this.state.bio = (cleanBio && !isNgPlayerName(cleanBio)) ? cleanBio : "";
+
+          const av = parsed.avatar && typeof parsed.avatar === "object" ? parsed.avatar : {};
+          const fallback = this.pickRandomPreset();
+          const iconId = this.isValidIconId(av.iconId) ? av.iconId : fallback.iconId;
+          const bg = this.isValidBgColor(av.bg) ? av.bg : fallback.bg;
+          const isCustom = av.type === "custom" && this.isValidCustomDataUrl(av.dataUrl);
+
+          this.state.avatar = {
+            type: isCustom ? "custom" : "preset",
+            iconId,
+            bg,
+            dataUrl: isCustom ? av.dataUrl : ""
+          };
+          loaded = true;
+        }
+      }
+    } catch (e) {
+      loaded = false;
+    }
+
+    if (!loaded) {
+      // 初回起動：プリセット＋背景色をランダム自動設定し、旧キーの名前があれば引き継ぐ
+      const initialPreset = this.pickRandomPreset();
+      let legacyName = "";
+      try {
+        const savedLegacy = localStorage.getItem(this.LEGACY_NAME_KEY);
+        if (typeof savedLegacy === "string") {
+          const cleaned = this.sanitizeName(savedLegacy);
+          if (cleaned && !isNgPlayerName(cleaned)) {
+            legacyName = cleaned;
+          }
+        }
+      } catch (e) {
+        legacyName = "";
+      }
+
+      this.state = {
+        name: legacyName,
+        bio: "",
+        avatar: {
+          type: "preset",
+          iconId: initialPreset.iconId,
+          bg: initialPreset.bg,
+          dataUrl: ""
+        }
+      };
+      this.saveProfile();
+    }
+  },
+
+  saveProfile() {
+    try {
+      const payload = {
+        version: 1,
+        name: this.state.name,
+        bio: this.state.bio,
+        avatar: {
+          type: this.state.avatar.type,
+          iconId: this.state.avatar.iconId,
+          bg: this.state.avatar.bg,
+          dataUrl: this.state.avatar.type === "custom" ? this.state.avatar.dataUrl : ""
+        }
+      };
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(payload));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e };
+    }
+  },
+
+  renderAvatarElement(el, avatarData) {
+    if (!el) return;
+    el.innerHTML = "";
+    el.style.background = "";
+
+    const data = avatarData || this.DEFAULT_PEER_AVATAR;
+
+    if (data.type === "custom" && this.isValidCustomDataUrl(data.dataUrl)) {
+      el.style.background = "var(--bg-inset)";
+      const img = document.createElement("img");
+      img.src = data.dataUrl;
+      img.alt = "";
+      el.appendChild(img);
+      return;
+    }
+
+    if (data.type === "special") {
+      el.style.background = data.bg || "#475569";
+      const span = document.createElement("span");
+      span.className = "avatar-glyph";
+      span.textContent = data.glyph || "🤖";
+      el.appendChild(span);
+      return;
+    }
+
+    const preset = this.PRESET_ICONS.find(item => item.id === data.iconId) || this.PRESET_ICONS[0];
+    const bg = this.isValidBgColor(data.bg) ? data.bg : this.PRESET_COLORS[0].color;
+    el.style.background = bg;
+
+    if (preset.kind === "othello") {
+      const mark = document.createElement("span");
+      mark.className = "avatar-othello-mark";
+      el.appendChild(mark);
+    } else {
+      const span = document.createElement("span");
+      span.className = "avatar-glyph";
+      span.textContent = preset.glyph;
+      el.appendChild(span);
+    }
+  },
+
+  buildPickers() {
+    const iconGrid = document.getElementById("profile-icon-grid");
+    if (iconGrid) {
+      iconGrid.innerHTML = "";
+      this.PRESET_ICONS.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "profile-icon-btn";
+        btn.dataset.iconId = item.id;
+        btn.setAttribute("aria-label", item.label);
+        btn.title = item.label;
+        if (item.kind === "othello") {
+          const mark = document.createElement("span");
+          mark.className = "avatar-othello-mark";
+          mark.style.width = "22px";
+          mark.style.height = "22px";
+          mark.style.borderColor = "var(--border)";
+          btn.appendChild(mark);
+        } else {
+          btn.textContent = item.glyph;
+        }
+        btn.addEventListener("click", () => this.selectPresetIcon(item.id));
+        iconGrid.appendChild(btn);
+      });
+    }
+
+    const colorGrid = document.getElementById("profile-color-grid");
+    if (colorGrid) {
+      colorGrid.innerHTML = "";
+      this.PRESET_COLORS.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "profile-color-btn";
+        btn.dataset.bgColor = item.color;
+        btn.style.background = item.color;
+        btn.setAttribute("aria-label", `背景色：${item.label}`);
+        btn.title = item.label;
+        btn.addEventListener("click", () => this.selectPresetColor(item.color));
+        colorGrid.appendChild(btn);
+      });
+    }
+  },
+
+  bindEvents() {
+    // プレイヤー名入力（マイページ・友達と対戦ロビーを双方向同期）
+    const profileNameInput = document.getElementById("profile-name-input");
+    const onlineNameInput = document.getElementById("online-player-name");
+    [profileNameInput, onlineNameInput].forEach(inputEl => {
+      if (!inputEl) return;
+      inputEl.addEventListener("input", () => {
+        this.handleNameInput(inputEl.value, inputEl);
+      });
+      inputEl.addEventListener("blur", () => {
+        this.syncNameUI(null, "");
+      });
+    });
+
+    // ひとことコメント入力
+    const bioInput = document.getElementById("profile-bio-input");
+    if (bioInput) {
+      bioInput.addEventListener("input", () => {
+        this.handleBioInput(bioInput.value, bioInput);
+      });
+      bioInput.addEventListener("blur", () => {
+        this.syncBioUI(null, "");
+      });
+    }
+
+    // アイコン操作ボタン
+    const randomBtn = document.getElementById("btn-profile-random");
+    const uploadBtn = document.getElementById("btn-profile-upload");
+    const removeBtn = document.getElementById("btn-profile-remove-image");
+    const fileInput = document.getElementById("profile-avatar-file");
+
+    if (randomBtn) {
+      randomBtn.addEventListener("click", () => this.randomizePreset());
+    }
+    if (uploadBtn && fileInput) {
+      uploadBtn.addEventListener("click", () => fileInput.click());
+    }
+    if (fileInput) {
+      fileInput.addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        fileInput.value = "";
+        if (file) this.handleAvatarFile(file);
+      });
+    }
+    if (removeBtn) {
+      removeBtn.addEventListener("click", () => this.removeCustomImage());
+    }
+  },
+
+  setAvatarMessage(text = "", type = "") {
+    const el = document.getElementById("profile-avatar-msg");
+    if (!el) return;
+    if (!text) {
+      el.style.display = "none";
+      el.textContent = "";
+      el.className = "status-box";
+      return;
+    }
+    el.style.display = "block";
+    el.textContent = text;
+    el.className = "status-box" + (type ? " " + type : "");
+  },
+
+  setNameError(message = "") {
+    const hasError = Boolean(message);
+    const profileInput = document.getElementById("profile-name-input");
+    const onlineInput = document.getElementById("online-player-name");
+    const profileErr = document.getElementById("profile-name-error");
+    const onlineErr = document.getElementById("online-player-name-error");
+
+    [profileInput, onlineInput].forEach(el => {
+      if (el) el.classList.toggle("is-error", hasError);
+    });
+    [profileErr, onlineErr].forEach(el => {
+      if (!el) return;
+      el.textContent = message;
+      el.style.display = hasError ? "block" : "none";
+    });
+  },
+
+  setBioError(message = "") {
+    const hasError = Boolean(message);
+    const bioInput = document.getElementById("profile-bio-input");
+    const bioErr = document.getElementById("profile-bio-error");
+    if (bioInput) bioInput.classList.toggle("is-error", hasError);
+    if (bioErr) {
+      bioErr.textContent = message;
+      bioErr.style.display = hasError ? "block" : "none";
+    }
+  },
+
+  hasCurrentNameNgError() {
+    const profileInput = document.getElementById("profile-name-input");
+    const onlineInput = document.getElementById("online-player-name");
+    const rawA = profileInput ? profileInput.value : "";
+    const rawB = onlineInput ? onlineInput.value : "";
+    return isNgPlayerName(rawA) || isNgPlayerName(rawB);
+  },
+
+  syncNameUI(sourceEl = null, errorMessage = "") {
+    const rawVal = this.state.name;
+    const displayName = this.getName();
+    const profileInput = document.getElementById("profile-name-input");
+    const onlineInput = document.getElementById("online-player-name");
+    const countEl = document.getElementById("profile-name-count");
+    const settingsBadge = document.getElementById("settings-player-name-badge");
+
+    if (profileInput && sourceEl !== profileInput) {
+      profileInput.value = rawVal;
+    }
+    if (onlineInput && sourceEl !== onlineInput) {
+      onlineInput.value = rawVal;
+    }
+    const countSource = errorMessage ? this.sanitizeName(sourceEl ? sourceEl.value : rawVal) : rawVal;
+    if (countEl) {
+      countEl.textContent = `${countSource.length} / ${this.MAX_NAME_LEN}文字`;
+    }
+    if (settingsBadge) {
+      settingsBadge.textContent = displayName;
+    }
+    this.setNameError(errorMessage);
+    this.renderPreview();
+  },
+
+  syncBioUI(sourceEl = null, errorMessage = "") {
+    const rawVal = this.state.bio;
+    const bioInput = document.getElementById("profile-bio-input");
+    const countEl = document.getElementById("profile-bio-count");
+
+    if (bioInput && sourceEl !== bioInput) {
+      bioInput.value = rawVal;
+    }
+    const countSource = errorMessage ? this.sanitizeBio(sourceEl ? sourceEl.value : rawVal, false) : (sourceEl ? this.sanitizeBio(sourceEl.value, false) : rawVal);
+    if (countEl) {
+      countEl.textContent = `${countSource.length} / ${this.MAX_BIO_LEN}文字`;
+    }
+    this.setBioError(errorMessage);
+    this.renderPreview();
+  },
+
+  handleNameInput(rawValue, sourceEl = null) {
+    const sanitized = this.sanitizeName(rawValue);
+    if (isNgPlayerName(sanitized)) {
+      this.syncNameUI(sourceEl, "この名前は使用できません");
+      return;
+    }
+
+    this.state.name = sanitized;
+    this.saveProfile();
+    this.syncNameUI(sourceEl, "");
+    this.notifyProfileChanged();
+  },
+
+  handleBioInput(rawValue, sourceEl = null) {
+    const cleaned = this.sanitizeBio(rawValue, false);
+    if (sourceEl && sourceEl.value !== cleaned) {
+      sourceEl.value = cleaned;
+    }
+    if (isNgPlayerName(cleaned)) {
+      this.syncBioUI(sourceEl, "このコメントは使用できません");
+      return;
+    }
+
+    this.state.bio = cleaned.trim();
+    this.saveProfile();
+    this.syncBioUI(sourceEl, "");
+    this.notifyProfileChanged();
+  },
+
+  selectPresetIcon(iconId) {
+    if (!this.isValidIconId(iconId)) return;
+    this.state.avatar.type = "preset";
+    this.state.avatar.iconId = iconId;
+    this.state.avatar.dataUrl = "";
+    this.saveProfile();
+    this.setAvatarMessage("");
+    this.renderAll();
+    this.notifyProfileChanged();
+  },
+
+  selectPresetColor(color) {
+    if (!this.isValidBgColor(color)) return;
+    this.state.avatar.type = "preset";
+    this.state.avatar.bg = color;
+    this.state.avatar.dataUrl = "";
+    this.saveProfile();
+    this.setAvatarMessage("");
+    this.renderAll();
+    this.notifyProfileChanged();
+  },
+
+  randomizePreset() {
+    const next = this.pickRandomPreset(this.state.avatar.iconId, this.state.avatar.bg);
+    this.state.avatar.type = "preset";
+    this.state.avatar.iconId = next.iconId;
+    this.state.avatar.bg = next.bg;
+    this.state.avatar.dataUrl = "";
+    this.saveProfile();
+    this.setAvatarMessage("");
+    this.renderAll();
+    this.notifyProfileChanged();
+  },
+
+  removeCustomImage() {
+    this.state.avatar.type = "preset";
+    this.state.avatar.dataUrl = "";
+    this.saveProfile();
+    this.setAvatarMessage("画像を削除し、プリセットアイコンに戻しました。", "ok");
+    this.renderAll();
+    this.notifyProfileChanged();
+  },
+
+  handleAvatarFile(file) {
+    if (!file) return;
+    const mimeType = typeof file.type === "string" ? file.type.trim().toLowerCase() : "";
+    const fileName = typeof file.name === "string" ? file.name.trim() : "";
+    const hasImageMime = mimeType.startsWith("image/");
+    const hasImageExt = /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(fileName);
+    if (!hasImageMime && !hasImageExt) {
+      this.setAvatarMessage("画像ファイル（JPEG / PNG / WebP / GIF / BMP / AVIF 等）を選択してください。", "ng");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      this.setAvatarMessage("画像の読み込みに失敗しました。別の画像ファイルをお試しください。", "ng");
+    };
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => {
+        this.setAvatarMessage("この画像形式は読み込めませんでした。JPEG・PNG・WebP形式の画像を選択してください。", "ng");
+      };
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            this.setAvatarMessage("画像のサイズを取得できませんでした。別の画像をお試しください。", "ng");
+            return;
+          }
+
+          const side = Math.min(w, h);
+          const sx = Math.floor((w - side) / 2);
+          const sy = Math.floor((h - side) / 2);
+
+          const canvas = document.createElement("canvas");
+          canvas.width = this.AVATAR_SIZE;
+          canvas.height = this.AVATAR_SIZE;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            this.setAvatarMessage("画像変換（Canvas）に対応していない環境です。", "ng");
+            return;
+          }
+
+          // 透過画像（PNG / GIF / WebP 等）でも黒背景にならないよう白で下塗りしてから中央正方形を描画
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, this.AVATAR_SIZE, this.AVATAR_SIZE);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, this.AVATAR_SIZE, this.AVATAR_SIZE);
+
+          let dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          if (dataUrl.length > this.MAX_DATA_URL_LEN) {
+            dataUrl = canvas.toDataURL("image/jpeg", 0.62);
+          }
+
+          if (!this.isValidCustomDataUrl(dataUrl)) {
+            this.setAvatarMessage("画像サイズを十分に圧縮できませんでした。別の画像をお試しください。", "ng");
+            return;
+          }
+
+          const prevAvatar = { ...this.state.avatar };
+          this.state.avatar = {
+            ...prevAvatar,
+            type: "custom",
+            dataUrl
+          };
+
+          const saved = this.saveProfile();
+          if (!saved.ok) {
+            this.state.avatar = prevAvatar;
+            this.setAvatarMessage("ブラウザの保存容量上限のため画像を保存できませんでした。プリセットまたは別の画像をご利用ください。", "ng");
+            this.renderAll();
+            return;
+          }
+
+          this.setAvatarMessage("プロフィール画像を更新しました（128×128pxに自動リサイズ済み）。", "ok");
+          this.renderAll();
+          this.notifyProfileChanged();
+        } catch (err) {
+          this.setAvatarMessage("画像の変換中にエラーが発生しました。別の画像ファイルをお試しください。", "ng");
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+
+    try {
+      reader.readAsDataURL(file);
+    } catch (e) {
+      this.setAvatarMessage("ファイルの読み取りに失敗しました。", "ng");
+    }
+  },
+
+  renderPreview() {
+    const previewAvatar = document.getElementById("profile-preview-avatar");
+    const previewName = document.getElementById("profile-preview-name");
+    const previewBio = document.getElementById("profile-preview-bio");
+    const headerAvatar = document.getElementById("header-profile-avatar");
+    const headerBtn = document.getElementById("btn-header-profile");
+
+    const name = this.getName();
+    const bio = this.getBio();
+
+    if (previewAvatar) this.renderAvatarElement(previewAvatar, this.state.avatar);
+    if (headerAvatar) this.renderAvatarElement(headerAvatar, this.state.avatar);
+    if (headerBtn) headerBtn.title = `マイページ（${name}）`;
+
+    if (previewName) previewName.textContent = name;
+    if (previewBio) {
+      if (bio) {
+        previewBio.textContent = bio;
+        previewBio.classList.remove("is-empty");
+      } else {
+        previewBio.textContent = "ひとことコメント未設定";
+        previewBio.classList.add("is-empty");
+      }
+    }
+  },
+
+  renderPickerStates() {
+    const isCustom = this.state.avatar.type === "custom" && this.isValidCustomDataUrl(this.state.avatar.dataUrl);
+    const modeBadge = document.getElementById("profile-avatar-mode-badge");
+    const removeBtn = document.getElementById("btn-profile-remove-image");
+
+    if (modeBadge) {
+      modeBadge.textContent = isCustom ? "アップロード画像" : "プリセット";
+      modeBadge.classList.toggle("is-custom", isCustom);
+    }
+    if (removeBtn) {
+      removeBtn.style.display = isCustom ? "inline-block" : "none";
+    }
+
+    document.querySelectorAll("#profile-icon-grid .profile-icon-btn").forEach(btn => {
+      const isSelected = !isCustom && btn.dataset.iconId === this.state.avatar.iconId;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    });
+
+    document.querySelectorAll("#profile-color-grid .profile-color-btn").forEach(btn => {
+      const isSelected = !isCustom && btn.dataset.bgColor === this.state.avatar.bg;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    });
+  },
+
+  renderAll() {
+    this.syncNameUI(null, "");
+    this.syncBioUI(null, "");
+    this.renderPickerStates();
+    this.renderPreview();
+  },
+
+  resetProfile() {
+    const nextPreset = this.pickRandomPreset();
+    this.state = {
+      name: "",
+      bio: "",
+      avatar: {
+        type: "preset",
+        iconId: nextPreset.iconId,
+        bg: nextPreset.bg,
+        dataUrl: ""
+      }
+    };
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+      localStorage.removeItem(this.LEGACY_NAME_KEY);
+    } catch (e) {
+      // 削除不可環境でもメモリ上の初期化は継続
+    }
+    this.saveProfile();
+    this.setAvatarMessage("");
+    this.renderAll();
+    if (typeof PlayApp !== "undefined") {
+      PlayApp.render();
+    }
+    if (typeof OnlineMatch !== "undefined") {
+      if (OnlineMatch.isPlaying()) {
+        OnlineMatch.sendHello();
+      }
+      OnlineMatch.updateTurnUI();
+    }
+  },
+
+  notifyProfileChanged() {
+    if (typeof PlayApp !== "undefined") {
+      PlayApp.render();
+    }
+    if (typeof OnlineMatch !== "undefined") {
+      if (OnlineMatch.isPlaying()) {
+        OnlineMatch.sendHello();
+      }
+      OnlineMatch.updateTurnUI();
+    }
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.scheduleSave();
+    }
+  }
+};
+
 const MAIN_TABS = new Set(["home", "lesson", "practice", "play"]);
 const SUB_TABS = new Set(["glossary", "records", "settings"]);
 let lastMainTab = "home";
@@ -1691,9 +2505,14 @@ let currentActiveTab = "home";
 
 function updateMenuButtonState() {
   const menuBtn = document.getElementById("btn-menu");
-  if (!menuBtn) return;
-  const isSubActive = SUB_TABS.has(currentActiveTab);
-  menuBtn.classList.toggle("active", DrawerUI.isOpen || isSubActive);
+  if (menuBtn) {
+    const isSubActive = SUB_TABS.has(currentActiveTab);
+    menuBtn.classList.toggle("active", DrawerUI.isOpen || isSubActive);
+  }
+  const headerProfileBtn = document.getElementById("btn-header-profile");
+  if (headerProfileBtn) {
+    headerProfileBtn.classList.toggle("active", currentActiveTab === "records");
+  }
 }
 
 function updateDrawerActiveState() {
@@ -1737,6 +2556,10 @@ function switchTab(target) {
   } else if (safeTarget === "glossary") {
     GlossaryPageApp.render();
   } else if (safeTarget === "records") {
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.renderUI();
+    }
+    ProfileApp.renderAll();
     RecordsApp.render();
   }
 }
@@ -1881,6 +2704,8 @@ const OnlineMatch = {
   roomCode: "",
   myColor: BLACK,
   peerName: "相手",
+  peerBio: "",
+  peerAvatar: null,
   manualClose: false,
   retryCount: 0,
   connectTimeout: null,
@@ -1890,17 +2715,32 @@ const OnlineMatch = {
   gameStarted: false,
 
   getPeerDisplayName() {
-    const cleaned = (typeof SettingsApp !== "undefined" && typeof SettingsApp.sanitizePlayerName === "function")
-      ? SettingsApp.sanitizePlayerName(this.peerName)
+    const cleaned = (typeof ProfileApp !== "undefined" && typeof ProfileApp.sanitizeName === "function")
+      ? ProfileApp.sanitizeName(this.peerName)
       : String(this.peerName || "").trim().slice(0, 12);
     return cleaned || this.DEFAULT_PEER_NAME;
   },
 
+  getPeerBio() {
+    return typeof this.peerBio === "string" ? this.peerBio : "";
+  },
+
+  getPeerAvatar() {
+    if (this.peerAvatar) return this.peerAvatar;
+    return (typeof ProfileApp !== "undefined") ? ProfileApp.DEFAULT_PEER_AVATAR : null;
+  },
+
+  resetPeerProfile() {
+    this.peerName = this.DEFAULT_PEER_NAME;
+    this.peerBio = "";
+    this.peerAvatar = null;
+  },
+
   sendHello() {
-    const myName = (typeof SettingsApp !== "undefined" && typeof SettingsApp.getPlayerName === "function")
-      ? SettingsApp.getPlayerName()
-      : "あなた";
-    return this.send({ type: "hello", name: myName });
+    const myName = (typeof ProfileApp !== "undefined") ? ProfileApp.getName() : "あなた";
+    const myBio = (typeof ProfileApp !== "undefined") ? ProfileApp.getBio() : "";
+    const myAvatar = (typeof ProfileApp !== "undefined") ? ProfileApp.getOutgoingAvatar() : null;
+    return this.send({ type: "hello", name: myName, bio: myBio, avatar: myAvatar });
   },
 
   init() {
@@ -2002,6 +2842,11 @@ const OnlineMatch = {
       this.refreshAvailability();
       return;
     }
+    if (typeof SettingsApp !== "undefined" && SettingsApp.hasCurrentNameNgError()) {
+      SettingsApp.setPlayerNameError("この名前は使用できません");
+      PlayApp.setStatus("この名前は使用できません。別の名前に変更してから部屋を作ってください。", "ng");
+      return;
+    }
     if (!isRetry) {
       this.retryCount = 0;
     }
@@ -2014,6 +2859,7 @@ const OnlineMatch = {
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
+    this.resetPeerProfile();
 
     this.syncUI();
     PlayApp.setStatus("部屋を作成しています…", "");
@@ -2077,6 +2923,11 @@ const OnlineMatch = {
       this.refreshAvailability();
       return;
     }
+    if (typeof SettingsApp !== "undefined" && SettingsApp.hasCurrentNameNgError()) {
+      SettingsApp.setPlayerNameError("この名前は使用できません");
+      PlayApp.setStatus("この名前は使用できません。別の名前に変更してから参加してください。", "ng");
+      return;
+    }
     const inputEl = document.getElementById("online-code-input");
     const code = this.normalizeCodeInput(inputEl ? inputEl.value : "");
     if (inputEl) inputEl.value = code;
@@ -2095,6 +2946,7 @@ const OnlineMatch = {
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
+    this.resetPeerProfile();
 
     this.syncUI();
     PlayApp.setStatus(`パーティコード「${code}」の部屋に接続しています…`, "");
@@ -2138,7 +2990,7 @@ const OnlineMatch = {
 
   attachConnection(conn) {
     this.conn = conn;
-    this.peerName = this.DEFAULT_PEER_NAME;
+    this.resetPeerProfile();
     let opened = false;
 
     const onOpen = () => {
@@ -2149,7 +3001,7 @@ const OnlineMatch = {
       this.rematchRequestedByMe = false;
       this.rematchRequestedByPeer = false;
 
-      // 接続確立時にお互いのプレイヤー名を交換
+      // 接続確立時にお互いのプロフィール（名前・ひとこと・アイコン）を交換
       this.sendHello();
 
       if (this.role === "host") {
@@ -2194,10 +3046,20 @@ const OnlineMatch = {
     if (!data || typeof data !== "object") return;
 
     if (data.type === "hello") {
-      const incoming = (typeof SettingsApp !== "undefined" && typeof SettingsApp.sanitizePlayerName === "function")
-        ? SettingsApp.sanitizePlayerName(data.name)
+      const incomingName = (typeof ProfileApp !== "undefined")
+        ? ProfileApp.sanitizeName(data.name)
         : String(data.name || "").trim().slice(0, 12);
-      this.peerName = incoming || this.DEFAULT_PEER_NAME;
+      this.peerName = (!incomingName || isNgPlayerName(incomingName)) ? this.DEFAULT_PEER_NAME : incomingName;
+
+      const incomingBio = (typeof ProfileApp !== "undefined")
+        ? ProfileApp.sanitizeBio(data.bio, true)
+        : String(data.bio || "").replace(/[\r\n]+/g, " ").trim().slice(0, 40);
+      this.peerBio = (incomingBio && !isNgPlayerName(incomingBio)) ? incomingBio : "";
+
+      this.peerAvatar = (typeof ProfileApp !== "undefined")
+        ? ProfileApp.sanitizeRemoteAvatar(data.avatar)
+        : null;
+
       this.syncUI();
       if (PlayApp.playMode === "online") {
         PlayApp.render();
@@ -2299,6 +3161,7 @@ const OnlineMatch = {
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
+    this.resetPeerProfile();
 
     this.syncUI();
 
@@ -2318,6 +3181,7 @@ const OnlineMatch = {
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
     this.rematchRequestedByPeer = false;
+    this.resetPeerProfile();
 
     this.syncUI();
     if (PlayApp.playMode === "online") {
@@ -2405,9 +3269,7 @@ const OnlineMatch = {
   },
 
   updateTurnUI() {
-    const myName = (typeof SettingsApp !== "undefined" && typeof SettingsApp.getPlayerName === "function")
-      ? SettingsApp.getPlayerName()
-      : "あなた";
+    const myName = (typeof ProfileApp !== "undefined") ? ProfileApp.getName() : "あなた";
     const oppName = this.getPeerDisplayName();
     const colorBadge = document.getElementById("online-my-color-badge");
     const turnBadge = document.getElementById("online-turn-badge");
@@ -2428,6 +3290,30 @@ const OnlineMatch = {
         turnBadge.textContent = `${oppName}の手番`;
         turnBadge.className = "online-turn-pill is-opp-turn";
       }
+    }
+  },
+
+  updatePeerCardUI() {
+    const card = document.getElementById("online-peer-card");
+    const avatarEl = document.getElementById("online-peer-avatar");
+    const nameEl = document.getElementById("online-peer-name");
+    const bioEl = document.getElementById("online-peer-bio");
+    if (!card) return;
+
+    const show = this.state === "playing";
+    card.style.display = show ? "flex" : "none";
+    if (!show) return;
+
+    if (avatarEl && typeof ProfileApp !== "undefined") {
+      ProfileApp.renderAvatarElement(avatarEl, this.getPeerAvatar());
+    }
+    if (nameEl) {
+      nameEl.textContent = this.getPeerDisplayName();
+    }
+    if (bioEl) {
+      const bio = this.getPeerBio();
+      bioEl.textContent = bio;
+      bioEl.style.display = bio ? "block" : "none";
     }
   },
 
@@ -2494,6 +3380,7 @@ const OnlineMatch = {
       }
     }
 
+    this.updatePeerCardUI();
     this.updateTurnUI();
     this.syncRematchUI();
   }
@@ -3255,6 +4142,30 @@ const PlayApp = {
     this.render();
   },
 
+  renderHudAvatars(isOnline, isOnlinePlaying) {
+    if (typeof ProfileApp === "undefined") return;
+    const avatarBlack = document.getElementById("avatar-black");
+    const avatarWhite = document.getElementById("avatar-white");
+    if (!avatarBlack || !avatarWhite) return;
+
+    const myAvatar = ProfileApp.getAvatar();
+    const cpuAvatar = ProfileApp.CPU_AVATAR;
+
+    if (isOnline) {
+      if (isOnlinePlaying && typeof OnlineMatch !== "undefined") {
+        const oppAvatar = OnlineMatch.getPeerAvatar();
+        ProfileApp.renderAvatarElement(avatarBlack, this.humanColor === BLACK ? myAvatar : oppAvatar);
+        ProfileApp.renderAvatarElement(avatarWhite, this.humanColor === WHITE ? myAvatar : oppAvatar);
+      } else {
+        ProfileApp.renderAvatarElement(avatarBlack, ProfileApp.DEFAULT_PEER_AVATAR);
+        ProfileApp.renderAvatarElement(avatarWhite, ProfileApp.DEFAULT_PEER_AVATAR);
+      }
+    } else {
+      ProfileApp.renderAvatarElement(avatarBlack, this.humanColor === BLACK ? myAvatar : cpuAvatar);
+      ProfileApp.renderAvatarElement(avatarWhite, this.humanColor === WHITE ? myAvatar : cpuAvatar);
+    }
+  },
+
   render() {
     const isOnline = this.playMode === "online";
     const isOnlinePlaying = isOnline && typeof OnlineMatch !== "undefined" && OnlineMatch.isPlaying();
@@ -3283,6 +4194,8 @@ const PlayApp = {
       if (labelBlack) labelBlack.textContent = this.humanColor === BLACK ? `黒（${myName}）` : `黒（${cpuName}）`;
       if (labelWhite) labelWhite.textContent = this.humanColor === WHITE ? `白（${myName}）` : `白（${cpuName}）`;
     }
+
+    this.renderHudAvatars(isOnline, isOnlinePlaying);
 
     const bookBox = document.getElementById("play-book-box");
     const mobBox = document.getElementById("play-mobility-box");
@@ -3510,6 +4423,9 @@ const LessonApp = {
       // 保存不可環境でもメモリ上で継続動作
     }
     HomeApp.render();
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.scheduleSave();
+    }
   },
 
   resetProgress() {
@@ -4811,6 +5727,7 @@ const LessonApp = {
 
 /* -------------------- TAB 3: 次の一手ドリルコントローラ -------------------- */
 const DrillApp = {
+  STORAGE_KEY: "othello_drill_progress_v1",
   currentIdx: 0,
   board: null,
   answered: false,
@@ -4821,6 +5738,7 @@ const DrillApp = {
 
   init() {
     initBoardLabels("drill-col-labels", "drill-row-labels");
+    this.loadProgress();
     document.getElementById("btn-drill-hint").addEventListener("click", () => this.showHint());
     document.getElementById("btn-drill-retry").addEventListener("click", () => this.loadDrill(this.currentIdx));
     document.getElementById("btn-drill-next").addEventListener("click", () => {
@@ -4828,6 +5746,37 @@ const DrillApp = {
     });
     this.buildNav();
     this.loadDrill(0);
+  },
+
+  loadProgress() {
+    this.solvedIds = new Set();
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (parsed && Array.isArray(parsed.solvedIds) ? parsed.solvedIds : []);
+      list.forEach(id => {
+        if (typeof id === "string" && id) this.solvedIds.add(id);
+      });
+    } catch (e) {
+      this.solvedIds = new Set();
+    }
+  },
+
+  saveProgress() {
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify({
+        version: 1,
+        solvedIds: Array.from(this.solvedIds)
+      }));
+    } catch (e) {
+      // 保存不可環境でもメモリ上で継続動作
+    }
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.scheduleSave();
+    }
   },
 
   buildNav() {
@@ -4877,6 +5826,11 @@ const DrillApp = {
 
   resetProgress() {
     this.solvedIds = new Set();
+    try {
+      localStorage.removeItem(this.STORAGE_KEY);
+    } catch (e) {
+      // 削除不可環境でもメモリ上の初期化は継続
+    }
     this.loadDrill(0);
   },
 
@@ -4895,6 +5849,7 @@ const DrillApp = {
 
     if (isCorrect) {
       this.solvedIds.add(d.id);
+      this.saveProgress();
       this.badSet = null;
       SoundManager.playCorrect(0.06);
       this.setResult(`正解！（${picked}） ${d.explanation}`, "ok");
@@ -5051,9 +6006,6 @@ const SoundManager = {
 /* -------------------- 設定画面コントローラ（#tab-settings） -------------------- */
 const SettingsApp = {
   STORAGE_KEY: "othello_app_settings_v1",
-  PLAYER_NAME_KEY: "othello_player_name_v1",
-  DEFAULT_PLAYER_NAME: "あなた",
-  MAX_PLAYER_NAME_LEN: 12,
   THEME_LABELS: {
     light: "ライト",
     dark: "ダーク",
@@ -5062,26 +6014,31 @@ const SettingsApp = {
   state: {
     theme: "light",
     soundEnabled: true,
-    soundVolume: 50,
-    playerName: ""
+    soundVolume: 50
   },
 
   init() {
     this.loadSettings();
     this.applyTheme(this.state.theme);
     this.applySound();
-    this.applyPlayerName();
     this.bindEvents();
   },
 
+  // 既存呼び出し互換ラッパー（実体は ProfileApp に統合）
   sanitizePlayerName(raw) {
-    if (typeof raw !== "string") return "";
-    return raw.trim().slice(0, this.MAX_PLAYER_NAME_LEN);
+    return ProfileApp.sanitizeName(raw);
   },
 
   getPlayerName() {
-    const cleaned = this.sanitizePlayerName(this.state.playerName);
-    return cleaned || this.DEFAULT_PLAYER_NAME;
+    return ProfileApp.getName();
+  },
+
+  setPlayerNameError(message = "") {
+    ProfileApp.setNameError(message);
+  },
+
+  hasCurrentNameNgError() {
+    return ProfileApp.hasCurrentNameNgError();
   },
 
   loadSettings() {
@@ -5104,15 +6061,6 @@ const SettingsApp = {
     } catch (e) {
       // 保存不可環境・旧データ破損でも初期値で動作
     }
-
-    try {
-      const savedName = localStorage.getItem(this.PLAYER_NAME_KEY);
-      if (typeof savedName === "string") {
-        this.state.playerName = this.sanitizePlayerName(savedName);
-      }
-    } catch (e) {
-      this.state.playerName = "";
-    }
   },
 
   saveSettings() {
@@ -5125,52 +6073,24 @@ const SettingsApp = {
     } catch (e) {
       // 保存不可環境でもメモリ上で動作継続
     }
+    if (typeof CloudSync !== "undefined") {
+      CloudSync.scheduleSave();
+    }
   },
 
-  savePlayerName() {
+  resetSettings() {
+    this.state = {
+      theme: "light",
+      soundEnabled: true,
+      soundVolume: 50
+    };
     try {
-      localStorage.setItem(this.PLAYER_NAME_KEY, this.state.playerName);
+      localStorage.removeItem(this.STORAGE_KEY);
     } catch (e) {
-      // 保存不可環境でもメモリ上で動作継続
+      // 削除不可環境でもメモリ上の初期化は継続
     }
-  },
-
-  applyPlayerName(sourceEl = null) {
-    const rawVal = this.state.playerName;
-    const displayName = this.getPlayerName();
-    const settingsInput = document.getElementById("settings-player-name");
-    const onlineInput = document.getElementById("online-player-name");
-    const badgeEl = document.getElementById("settings-player-name-badge");
-    const countEl = document.getElementById("settings-player-name-count");
-
-    if (settingsInput && sourceEl !== settingsInput) {
-      settingsInput.value = rawVal;
-    }
-    if (onlineInput && sourceEl !== onlineInput) {
-      onlineInput.value = rawVal;
-    }
-    if (badgeEl) {
-      badgeEl.textContent = displayName;
-    }
-    if (countEl) {
-      countEl.textContent = `${rawVal.length} / ${this.MAX_PLAYER_NAME_LEN}文字`;
-    }
-  },
-
-  handlePlayerNameInput(rawValue, sourceEl = null) {
-    this.state.playerName = this.sanitizePlayerName(rawValue);
-    this.savePlayerName();
-    this.applyPlayerName(sourceEl);
-
-    if (typeof PlayApp !== "undefined") {
-      PlayApp.render();
-    }
-    if (typeof OnlineMatch !== "undefined") {
-      if (OnlineMatch.isPlaying()) {
-        OnlineMatch.sendHello();
-      }
-      OnlineMatch.updateTurnUI();
-    }
+    this.applyTheme(this.state.theme);
+    this.applySound();
   },
 
   applyTheme(theme) {
@@ -5204,18 +6124,15 @@ const SettingsApp = {
   },
 
   bindEvents() {
-    // プレイヤー名入力（設定画面・友達と対戦ロビーを相互同期）
-    const settingsNameInput = document.getElementById("settings-player-name");
-    const onlineNameInput = document.getElementById("online-player-name");
-    [settingsNameInput, onlineNameInput].forEach(inputEl => {
-      if (!inputEl) return;
-      inputEl.addEventListener("input", () => {
-        this.handlePlayerNameInput(inputEl.value, inputEl);
+    // マイページを開く（プロフィール設定の移動案内ボタン）
+    const openMypageBtn = document.getElementById("btn-settings-open-mypage");
+    if (openMypageBtn) {
+      openMypageBtn.addEventListener("click", () => {
+        DrawerUI.close();
+        switchTab("records");
+        window.scrollTo({ top: 0, behavior: "auto" });
       });
-      inputEl.addEventListener("blur", () => {
-        this.applyPlayerName(null);
-      });
-    });
+    }
 
     // テーマ切替
     document.querySelectorAll(".theme-btn").forEach(btn => {
@@ -5253,28 +6170,82 @@ const SettingsApp = {
     if (btnCorrect) btnCorrect.addEventListener("click", () => SoundManager.playCorrect(0, true));
     if (btnWrong) btnWrong.addEventListener("click", () => SoundManager.playWrong(0, true));
 
-    // 学習進捗リセット
-    const resetBtn = document.getElementById("btn-reset-progress");
-    if (resetBtn) {
-      resetBtn.addEventListener("click", () => this.resetLearningProgress());
+    // 2分割リセットボタン
+    const resetStudyBtn = document.getElementById("btn-reset-study");
+    const resetAllBtn = document.getElementById("btn-reset-all");
+    if (resetStudyBtn) {
+      resetStudyBtn.addEventListener("click", () => this.resetStudyRecords());
+    }
+    if (resetAllBtn) {
+      resetAllBtn.addEventListener("click", () => this.resetAllRecords());
     }
   },
 
-  resetLearningProgress() {
-    const ok = window.confirm("これまでの学習進捗・直近の学習履歴・CPU対戦の戦績をすべて初期化しますか？この操作は元に戻せません。");
+  setResetMessage(text, type = "ok") {
+    const msgEl = document.getElementById("settings-reset-msg");
+    if (!msgEl) return;
+    msgEl.style.display = "block";
+    msgEl.className = "status-box" + (type ? " " + type : "");
+    msgEl.textContent = text;
+  },
+
+  // ボタン①：学習記録のみリセット（CPU戦績・プロフィール・設定・Book・アカウントは保持）
+  async resetStudyRecords() {
+    const ok = window.confirm(
+      "授業・演習・次の一手ドリル・直近の学習履歴のみを初期化します。\n" +
+      "※CPU対戦の戦績・プロフィール・設定・Bookデータ・アカウントは残ります。\n実行してもよろしいですか？"
+    );
     if (!ok) return;
+
+    LessonApp.resetProgress();
+    DrillApp.resetProgress();
+    HomeApp.clearLastActivity();
+    RecordsApp.render();
+
+    if (typeof CloudSync !== "undefined" && CloudSync.isLoggedIn()) {
+      await CloudSync.saveStudyResetNow();
+    }
+
+    this.setResetMessage(
+      "学習記録（授業・演習・ドリル・直近の学習履歴）を初期化しました（CPU対戦の戦績・プロフィール・テーマ／音声設定・Bookデータ・アカウントは保持されています）。",
+      "ok"
+    );
+  },
+
+  // ボタン②：すべての記録をリセット（2段階確認・ログイン状態とフレンドコードのみ保持）
+  async resetAllRecords() {
+    const ok1 = window.confirm(
+      "学習記録・CPU対戦の戦績・プロフィール（名前／アイコン／ひとこと）・テーマ／音声設定・保存済みBookデータをすべて初期化します。\n" +
+      "※ログイン状態・アカウント・フレンドコードは保持されます。\n本当に初期化しますか？"
+    );
+    if (!ok1) return;
+
+    const ok2 = window.confirm("最終確認：この操作は元に戻せません。本当にすべての記録を初期化してもよろしいですか？");
+    if (!ok2) return;
 
     LessonApp.resetProgress();
     DrillApp.resetProgress();
     RecordsApp.resetPlayRecords();
     HomeApp.clearLastActivity();
+    ProfileApp.resetProfile();
+    this.resetSettings();
 
-    const msgEl = document.getElementById("settings-reset-msg");
-    if (msgEl) {
-      msgEl.style.display = "block";
-      msgEl.className = "status-box ok";
-      msgEl.textContent = "学習進捗・直近の学習履歴・対戦戦績を初期化しました（プレイヤー名・テーマ・音声設定・Bookデータは保持されています）。";
+    if (typeof BookPanelUI !== "undefined" && typeof BookPanelUI.clearBook === "function") {
+      try {
+        await BookPanelUI.clearBook();
+      } catch (e) {
+        // Book未読込環境でも継続
+      }
     }
+
+    if (typeof CloudSync !== "undefined" && CloudSync.isLoggedIn()) {
+      await CloudSync.saveFullResetNow();
+    }
+
+    this.setResetMessage(
+      "すべての記録（学習記録・CPU戦績・プロフィール・テーマ／音声設定・Bookデータ）を初期化しました（ログイン状態・フレンドコードは保持されています）。",
+      "ok"
+    );
   }
 };
 
@@ -5288,6 +6259,15 @@ if (brandHomeBtn) {
   });
 }
 
+const headerProfileBtn = document.getElementById("btn-header-profile");
+if (headerProfileBtn) {
+  headerProfileBtn.addEventListener("click", () => {
+    DrawerUI.close();
+    switchTab("records");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
 document.querySelectorAll("[data-subpage-close]").forEach(btn => {
   btn.addEventListener("click", () => closeSubpage());
 });
@@ -5296,6 +6276,7 @@ GlossaryUI.init();
 GlossaryPageApp.init();
 RecordsApp.init();
 DrawerUI.init();
+ProfileApp.init();
 SettingsApp.init();
 PlayApp.init();
 OnlineMatch.init();
@@ -5303,4 +6284,7 @@ LessonApp.init();
 DrillApp.init();
 HomeApp.init();
 BookPanelUI.init();
+if (typeof CloudSync !== "undefined") {
+  CloudSync.init();
+}
 switchTab("home");
