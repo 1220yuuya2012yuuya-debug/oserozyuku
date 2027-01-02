@@ -6,7 +6,7 @@
    ============================================================================ */
 
 // 管理者設定（公開リポジトリでも個人メールを晒さないよう UID 判定がデフォルト）
-const ADMIN_UIDS = ["ここに自分のFirebaseのUIDを貼る"];
+const ADMIN_UIDS = ["3Upa8oaPGxQwPvrhWKpbNOfbWRi1"];
 const ADMIN_EMAILS = []; // 必要なら小文字メールを追加（user.emailVerified === true と併用判定）
 
 const AdminApp = {
