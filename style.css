@@ -7914,6 +7914,12 @@ body.feedback-modal-open {
   color: var(--ok-soft-text);
 }
 
+.notif-item-tag.is-chat {
+  background: var(--accent-soft-bg);
+  border-color: var(--accent-soft-border);
+  color: var(--accent-soft-text);
+}
+
 .notif-item-tag.is-announcement {
   background: var(--info-soft-bg);
   border-color: var(--info-soft-border);
@@ -9007,5 +9013,160 @@ select.ctrl-select.rule-select {
 
   .admin-user-row {
     padding: 10px 11px;
+  }
+}
+
+/* ==================== 新着チャット通知ポップアップ（トースト） ==================== */
+.chat-toast-host {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  z-index: 1760;
+  width: min(340px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.chat-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+  transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.15s ease;
+}
+
+.chat-toast:hover {
+  background: var(--bg-hover);
+}
+
+.chat-toast:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chat-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.chat-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+}
+
+.chat-toast-avatar {
+  flex-shrink: 0;
+}
+
+.chat-toast-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chat-toast-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chat-toast-sender {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 58%;
+}
+
+.chat-toast-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-soft-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chat-toast-preview {
+  font-size: 0.82rem;
+  color: var(--text-sub);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-toast-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-sub);
+  border: 1px solid var(--border);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: flex-start;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-toast-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+html[data-reduce-motion="true"] .chat-toast,
+html[data-reduce-motion="true"] .chat-toast.is-visible,
+html[data-reduce-motion="true"] .chat-toast.is-leaving {
+  transition: none !important;
+  transform: none !important;
+}
+
+@media (max-width: 600px) {
+  .chat-toast-host {
+    top: 54px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 20px));
+  }
+
+  .chat-toast {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .chat-toast-sender {
+    font-size: 0.82rem;
+  }
+
+  .chat-toast-label {
+    font-size: 0.7rem;
+  }
+
+  .chat-toast-preview {
+    font-size: 0.78rem;
   }
 }

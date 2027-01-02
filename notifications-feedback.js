@@ -5,7 +5,7 @@
    - バグ報告＆新機能の要望送信フォーム（Firestore feedback コレクション）
    ============================================================================ */
 
-const APP_VERSION = "v1.6";
+const APP_VERSION = "v1.7";
 
 const ANNOUNCEMENTS = [
   {
@@ -27,6 +27,16 @@ const ANNOUNCEMENTS = [
 ];
 
 const CHANGELOG = [
+  {
+    version: "v1.7",
+    date: "2027-01",
+    title: "新着チャットポップアップ通知・通知センター連携",
+    items: [
+      "フレンドからチャットが届いたときのポップアップ通知を追加",
+      "通知をタップして該当フレンドのチャットを直接開けるように対応",
+      "新着チャットの通知センター（🔔）履歴への自動連携に対応"
+    ]
+  },
   {
     version: "v1.6",
     date: "2027-01",
@@ -103,6 +113,7 @@ const NotificationCenter = {
               title: String(item.title),
               body: typeof item.body === "string" ? item.body : "",
               actionTab: typeof item.actionTab === "string" ? item.actionTab : "",
+              friendUid: typeof item.friendUid === "string" ? item.friendUid : "",
               read: Boolean(item.read),
               createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : Date.now()
             }));
@@ -218,7 +229,7 @@ const NotificationCenter = {
   },
 
   /* 公開API：他ファイルから通知を追加 */
-  push({ type = "info", title = "", body = "", actionTab = "" } = {}) {
+  push({ type = "info", title = "", body = "", actionTab = "", friendUid = "" } = {}) {
     const safeTitle = String(title || "").trim();
     if (!safeTitle) return null;
 
@@ -228,6 +239,7 @@ const NotificationCenter = {
       title: safeTitle,
       body: String(body || "").trim(),
       actionTab: typeof actionTab === "string" ? actionTab : "",
+      friendUid: typeof friendUid === "string" ? friendUid : "",
       read: false,
       createdAt: Date.now()
     };
@@ -426,6 +438,8 @@ const NotificationCenter = {
         return { icon: "🤝", label: "フレンド" };
       case "invite":
         return { icon: "⚔️", label: "対戦招待" };
+      case "chat":
+        return { icon: "💬", label: "チャット" };
       case "announcement":
         return { icon: "📢", label: "お知らせ" };
       default:
@@ -531,6 +545,30 @@ const NotificationCenter = {
 
       row.addEventListener("click", () => {
         this.markAsRead(item.id);
+        if (item.friendUid) {
+          this.close();
+          const canOpenChat =
+            typeof FriendChatApp !== "undefined" &&
+            typeof FriendChatApp.openChat === "function" &&
+            typeof FriendChatApp.isAvailable === "function" &&
+            FriendChatApp.isAvailable();
+          const friendObj =
+            typeof FriendService !== "undefined" &&
+            FriendService.friendsMap &&
+            FriendService.friendsMap.has(item.friendUid)
+              ? FriendService.friendsMap.get(item.friendUid)
+              : null;
+
+          if (canOpenChat && friendObj) {
+            FriendChatApp.openChat(friendObj);
+            return;
+          }
+          if (typeof switchTab === "function") {
+            switchTab(item.actionTab || "friends");
+            window.scrollTo({ top: 0, behavior: "auto" });
+          }
+          return;
+        }
         if (item.actionTab && typeof switchTab === "function") {
           this.close();
           switchTab(item.actionTab);

@@ -11,19 +11,26 @@ const FriendChatApp = {
   TYPING_EXPIRE_MS: 5000,          // 相手の入力中表示の有効期限（5秒）
   MAX_TEXT_LEN: 200,               // チャット最大文字数
   MESSAGE_LIMIT: 50,               // 購読する最新メッセージ件数
+  CHAT_TOAST_DURATION_MS: 5000,    // チャット通知ポップアップの自動消去時間（5秒）
+  CHAT_TOAST_MAX: 3,               // チャット通知ポップアップの同時最大表示件数
   READ_STORAGE_KEY: "othello_friend_chat_last_read_v1",
 
   initialized: false,
   currentUid: null,
   heartbeatTimer: null,
   refreshTimer: null,
+  chatToastHost: null,
+  _notifAudioCtx: null,
 
   // フレンドごとのプレゼンス＆未読監視状態
-  presenceMap: new Map(),        // uid -> { isOnline: boolean, lastSeen: number }
-  presenceUnsubs: new Map(),     // uid -> unsubscribe function
-  unreadUnsubs: new Map(),       // uid -> unsubscribe function
-  latestPeerMsgMap: new Map(),   // uid -> { createdAt: number, fromUid: string }
-  lastReadMap: {},               // chatId -> timestamp
+  presenceMap: new Map(),             // uid -> { isOnline: boolean, lastSeen: number }
+  presenceUnsubs: new Map(),          // uid -> unsubscribe function
+  unreadUnsubs: new Map(),            // uid -> unsubscribe function
+  unreadInitializedSet: new Set(),    // 初回スナップショット完了済みの uid
+  unreadWatchStartedAtMap: new Map(), // uid -> 初回基準タイムスタンプ
+  notifiedMsgIds: new Set(),          // 二重通知防止用の msgId セット
+  latestPeerMsgMap: new Map(),        // uid -> { createdAt: number, fromUid: string }
+  lastReadMap: {},                    // chatId -> timestamp
 
   // チャットモーダル状態
   isModalOpen: false,
@@ -120,6 +127,8 @@ const FriendChatApp = {
       this.stopAllFriendWatchers();
       this.presenceMap.clear();
       this.latestPeerMsgMap.clear();
+      this.notifiedMsgIds.clear();
+      this.clearAllChatToasts();
       if (this.isModalOpen) {
         this.closeChat();
       }
@@ -263,6 +272,9 @@ const FriendChatApp = {
   watchFriendUnread(friendUid) {
     if (!this.isAvailable() || !this.currentUid || !friendUid) return;
     const chatId = this.getChatId(this.currentUid, friendUid);
+    const watchStartedAt = Date.now();
+    let isInitialSnapshot = true;
+
     try {
       const unsub = CloudSync.db
         .collection("friendChats")
@@ -272,6 +284,37 @@ const FriendChatApp = {
         .limit(1)
         .onSnapshot(
           snap => {
+            if (isInitialSnapshot) {
+              isInitialSnapshot = false;
+              let initialMaxTs = 0;
+              if (!snap.empty) {
+                snap.docs.forEach(doc => {
+                  this.notifiedMsgIds.add(doc.id);
+                  const initData = doc.data() || {};
+                  const ts = Number(initData.createdAt) || 0;
+                  if (ts > initialMaxTs) initialMaxTs = ts;
+                });
+              }
+              this.unreadWatchStartedAtMap.set(friendUid, Math.max(watchStartedAt, initialMaxTs));
+              this.unreadInitializedSet.add(friendUid);
+            } else if (typeof snap.docChanges === "function") {
+              const baselineTs = this.unreadWatchStartedAtMap.get(friendUid) || watchStartedAt;
+              snap.docChanges().forEach(change => {
+                if (!change || change.type !== "added" || !change.doc) return;
+                const msgId = change.doc.id;
+                const cd = change.doc.data() || {};
+                const cFromUid = typeof cd.fromUid === "string" ? cd.fromUid : "";
+                const cCreatedAt = Number(cd.createdAt) || 0;
+                const cText = typeof cd.text === "string" ? cd.text : "";
+
+                if (!cFromUid || cFromUid === this.currentUid) return;
+                if (cCreatedAt < baselineTs) return;
+                if (this.notifiedMsgIds.has(msgId)) return;
+
+                this.handleIncomingChatMessage(friendUid, msgId, cText, cCreatedAt);
+              });
+            }
+
             if (snap.empty) {
               this.latestPeerMsgMap.delete(friendUid);
               this.updateFriendCardUnreadUI(friendUid);
@@ -314,6 +357,8 @@ const FriendChatApp = {
     }
     this.unreadUnsubs.delete(friendUid);
 
+    this.unreadInitializedSet.delete(friendUid);
+    this.unreadWatchStartedAtMap.delete(friendUid);
     this.presenceMap.delete(friendUid);
     this.latestPeerMsgMap.delete(friendUid);
   },
@@ -332,6 +377,8 @@ const FriendChatApp = {
       }
     });
     this.unreadUnsubs.clear();
+    this.unreadInitializedSet.clear();
+    this.unreadWatchStartedAtMap.clear();
   },
 
   /* ---------- オンライン判定＆ステータス整形 ---------- */
@@ -1191,6 +1238,285 @@ const FriendChatApp = {
         this.cooldownTimer = null;
         this.setSendDisabled(false);
       }, wait);
+    }
+  },
+
+  /* ---------- 新着チャット通知ポップアップ＆通知センター連携 ---------- */
+  formatChatPreviewText(rawText) {
+    const text = typeof rawText === "string" ? rawText : "";
+    if (typeof StampCatalog !== "undefined" && typeof StampCatalog.decode === "function") {
+      const decoded = StampCatalog.decode(text);
+      if (decoded && decoded.label) {
+        return `スタンプ「${decoded.label}」`;
+      }
+    }
+    const compact = text.replace(/[\r\n]+/g, " ").trim();
+    return compact || "新着メッセージ";
+  },
+
+  resolveFriendInfo(friendUid) {
+    if (
+      typeof FriendService !== "undefined" &&
+      FriendService.friendsMap &&
+      FriendService.friendsMap.has(friendUid)
+    ) {
+      return FriendService.friendsMap.get(friendUid);
+    }
+    return {
+      uid: friendUid,
+      name: "フレンド",
+      avatar: (typeof ProfileApp !== "undefined" && ProfileApp.DEFAULT_PEER_AVATAR)
+        ? ProfileApp.DEFAULT_PEER_AVATAR
+        : { type: "preset", iconId: "othello", bg: "#0f8a5f" }
+    };
+  },
+
+  playIncomingChatSound() {
+    if (typeof SettingsApp !== "undefined" && SettingsApp.state) {
+      if (!SettingsApp.state.soundEnabled) return;
+      if (Number(SettingsApp.state.soundVolume) <= 0) return;
+    }
+
+    try {
+      if (typeof SoundFX !== "undefined") {
+        if (typeof SoundFX.playNotification === "function") {
+          SoundFX.playNotification();
+          return;
+        }
+        if (typeof SoundFX.playHint === "function") {
+          SoundFX.playHint();
+          return;
+        }
+      }
+    } catch (e) {
+      // 既存サウンド再生失敗時はフォールバックへ
+    }
+
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this._notifAudioCtx) {
+        this._notifAudioCtx = new AudioCtx();
+      }
+      const ctx = this._notifAudioCtx;
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+
+      const rawVol = (typeof SettingsApp !== "undefined" && SettingsApp.state)
+        ? Number(SettingsApp.state.soundVolume)
+        : 50;
+      const gainLevel = Math.max(0.01, Math.min(0.14, (Number.isFinite(rawVol) ? rawVol : 50) / 100 * 0.14));
+      const now = ctx.currentTime;
+
+      const osc1 = ctx.createOscillator();
+      const g1 = ctx.createGain();
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(784, now);
+      g1.gain.setValueAtTime(0.0001, now);
+      g1.gain.exponentialRampToValueAtTime(gainLevel, now + 0.015);
+      g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc1.connect(g1);
+      g1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.12);
+
+      const osc2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(1046.5, now + 0.08);
+      g2.gain.setValueAtTime(0.0001, now + 0.08);
+      g2.gain.exponentialRampToValueAtTime(gainLevel, now + 0.095);
+      g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc2.connect(g2);
+      g2.connect(ctx.destination);
+      osc2.start(now + 0.08);
+      osc2.stop(now + 0.23);
+    } catch (e) {
+      // 自動再生制限などで鳴らせない環境でも静かに継続
+    }
+  },
+
+  ensureChatToastHost() {
+    if (this.chatToastHost && document.body && document.body.contains(this.chatToastHost)) {
+      return this.chatToastHost;
+    }
+    let host = document.getElementById("friend-chat-toast-host");
+    if (!host && document.body) {
+      host = document.createElement("div");
+      host.id = "friend-chat-toast-host";
+      host.className = "chat-toast-host";
+      host.setAttribute("aria-live", "polite");
+      host.setAttribute("aria-atomic", "false");
+      document.body.appendChild(host);
+    }
+    this.chatToastHost = host || null;
+    return this.chatToastHost;
+  },
+
+  dismissChatToast(toastEl, immediate = false) {
+    if (!toastEl) return;
+    if (toastEl._dismissTimer) {
+      clearTimeout(toastEl._dismissTimer);
+      toastEl._dismissTimer = null;
+    }
+    if (toastEl._removeTimer) {
+      clearTimeout(toastEl._removeTimer);
+      toastEl._removeTimer = null;
+    }
+    if (immediate) {
+      if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+      return;
+    }
+    toastEl.classList.remove("is-visible");
+    toastEl.classList.add("is-leaving");
+    toastEl._removeTimer = setTimeout(() => {
+      toastEl._removeTimer = null;
+      if (toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
+    }, 220);
+  },
+
+  clearAllChatToasts() {
+    const host = this.chatToastHost || document.getElementById("friend-chat-toast-host");
+    if (!host) return;
+    while (host.firstElementChild) {
+      this.dismissChatToast(host.firstElementChild, true);
+    }
+  },
+
+  showIncomingChatToast(friendUid, previewText) {
+    const host = this.ensureChatToastHost();
+    if (!host) return;
+
+    const friend = this.resolveFriendInfo(friendUid);
+    const senderName = (friend && typeof friend.name === "string" && friend.name.trim())
+      ? friend.name.trim()
+      : "フレンド";
+
+    while (host.children.length >= this.CHAT_TOAST_MAX) {
+      this.dismissChatToast(host.lastElementChild, true);
+    }
+
+    const card = document.createElement("div");
+    card.className = "chat-toast";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-label", `${senderName}さんからメッセージ：${previewText}`);
+
+    const avatarEl = document.createElement("span");
+    avatarEl.className = "avatar-circle avatar-peer chat-toast-avatar";
+    if (typeof ProfileApp !== "undefined" && typeof ProfileApp.renderAvatarElement === "function") {
+      ProfileApp.renderAvatarElement(avatarEl, friend ? friend.avatar : null);
+    }
+
+    const bodyEl = document.createElement("div");
+    bodyEl.className = "chat-toast-body";
+
+    const headEl = document.createElement("div");
+    headEl.className = "chat-toast-head";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "chat-toast-sender";
+    nameEl.textContent = senderName;
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "chat-toast-label";
+    labelEl.textContent = "からメッセージ";
+
+    headEl.appendChild(nameEl);
+    headEl.appendChild(labelEl);
+
+    const previewEl = document.createElement("div");
+    previewEl.className = "chat-toast-preview";
+    previewEl.textContent = previewText;
+
+    bodyEl.appendChild(headEl);
+    bodyEl.appendChild(previewEl);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "chat-toast-close";
+    closeBtn.setAttribute("aria-label", "通知を閉じる");
+    closeBtn.textContent = "×";
+    closeBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      this.dismissChatToast(card);
+    });
+
+    const openTargetChat = () => {
+      this.dismissChatToast(card);
+      if (typeof DrawerUI !== "undefined" && typeof DrawerUI.close === "function") {
+        DrawerUI.close();
+      }
+      if (
+        typeof NotificationCenter !== "undefined" &&
+        NotificationCenter.isOpen &&
+        typeof NotificationCenter.close === "function"
+      ) {
+        NotificationCenter.close();
+      }
+      const latestFriend = this.resolveFriendInfo(friendUid);
+      this.openChat(latestFriend);
+    };
+
+    card.addEventListener("click", openTargetChat);
+    card.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openTargetChat();
+      }
+    });
+
+    card.appendChild(avatarEl);
+    card.appendChild(bodyEl);
+    card.appendChild(closeBtn);
+
+    host.prepend(card);
+    requestAnimationFrame(() => {
+      card.classList.add("is-visible");
+    });
+
+    card._dismissTimer = setTimeout(() => {
+      card._dismissTimer = null;
+      this.dismissChatToast(card);
+    }, this.CHAT_TOAST_DURATION_MS);
+  },
+
+  handleIncomingChatMessage(friendUid, msgId, text, createdAt) {
+    if (!friendUid || !msgId || !this.currentUid) return;
+    if (this.notifiedMsgIds.has(msgId)) return;
+    this.notifiedMsgIds.add(msgId);
+
+    const modal = document.getElementById("friend-chat-modal");
+    const isModalVisible = Boolean(
+      this.isModalOpen || (modal && modal.classList.contains("is-open"))
+    );
+    const isViewingSamePeer =
+      isModalVisible &&
+      this.activeFriendUid === friendUid &&
+      document.visibilityState === "visible";
+
+    if (isViewingSamePeer) {
+      return;
+    }
+
+    const previewText = this.formatChatPreviewText(text);
+    const friend = this.resolveFriendInfo(friendUid);
+    const senderName = (friend && typeof friend.name === "string" && friend.name.trim())
+      ? friend.name.trim()
+      : "フレンド";
+
+    this.showIncomingChatToast(friendUid, previewText);
+    this.playIncomingChatSound();
+
+    if (typeof NotificationCenter !== "undefined" && typeof NotificationCenter.push === "function") {
+      NotificationCenter.push({
+        type: "chat",
+        title: `${senderName}さんからメッセージ`,
+        body: previewText,
+        actionTab: "friends",
+        friendUid
+      });
     }
   }
 };

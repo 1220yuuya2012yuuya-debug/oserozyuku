@@ -1,7 +1,7 @@
 /* ============================================================================
    SERVICE WORKER（Network-First・同一オリジン限定キャッシュ）
    ============================================================================ */
-const CACHE_NAME = "othello-app-v10";
+const CACHE_NAME = "othello-app-v11";
 
 const PRECACHE_ASSETS = [
   "./",
