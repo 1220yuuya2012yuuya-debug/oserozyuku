@@ -11,9 +11,11 @@ const OnlineMatch = {
   state: "idle", // "idle" | "creating" | "waiting" | "connecting" | "playing"
   role: null,    // "host" | "guest" | null
   roomCode: "",
+  ruleMode: "standard",
   myColor: BLACK,
   peerName: "相手",
   peerBio: "",
+  peerTitle: "",
   peerAvatar: null,
   manualClose: false,
   retryCount: 0,
@@ -25,6 +27,29 @@ const OnlineMatch = {
   CHAT_MAX_LEN: 120,
   CHAT_MAX_HISTORY: 80,
   chatMessages: [],
+  STAMP_COOLDOWN_MS: 2000,
+  STAMP_POPUP_MS: 2500,
+  isStampPickerOpen: false,
+  lastStampSentAt: 0,
+  stampCooldownTimer: null,
+
+  getSelectedRuleMode() {
+    const selectEl = document.getElementById("online-rule-select");
+    const raw = selectEl ? selectEl.value : this.ruleMode;
+    return Othello.normalizeRuleMode(raw);
+  },
+
+  syncRuleSelectorUI() {
+    const selectEl = document.getElementById("online-rule-select");
+    const descEl = document.getElementById("online-rule-desc");
+    const info = Othello.getRuleModeInfo(this.state === "idle" ? this.getSelectedRuleMode() : this.ruleMode);
+    if (selectEl && this.state === "idle" && selectEl.value !== info.id) {
+      selectEl.value = info.id;
+    }
+    if (descEl) {
+      descEl.textContent = info.description;
+    }
+  },
 
   getPeerDisplayName() {
     if (typeof ProfileApp !== "undefined" && typeof ProfileApp.formatOtherPlayerName === "function") {
@@ -38,6 +63,18 @@ const OnlineMatch = {
     return typeof this.peerBio === "string" ? this.peerBio : "";
   },
 
+  sanitizePeerTitle(raw) {
+    if (typeof raw !== "string") return "";
+    const cleaned = raw.replace(/[\r\n]+/g, " ").trim().slice(0, 20);
+    if (!cleaned) return "";
+    if (typeof isNgPlayerName === "function" && isNgPlayerName(cleaned)) return "";
+    return cleaned;
+  },
+
+  getPeerTitle() {
+    return typeof this.peerTitle === "string" ? this.peerTitle : "";
+  },
+
   getPeerAvatar() {
     if (this.peerAvatar) return this.peerAvatar;
     return (typeof ProfileApp !== "undefined") ? ProfileApp.DEFAULT_PEER_AVATAR : null;
@@ -46,6 +83,7 @@ const OnlineMatch = {
   resetPeerProfile() {
     this.peerName = this.DEFAULT_PEER_NAME;
     this.peerBio = "";
+    this.peerTitle = "";
     this.peerAvatar = null;
   },
 
@@ -54,14 +92,22 @@ const OnlineMatch = {
       ? ProfileApp.getRawName()
       : "";
     const myBio = (typeof ProfileApp !== "undefined") ? ProfileApp.getBio() : "";
+    const myTitle = (typeof AchievementsApp !== "undefined" && typeof AchievementsApp.getEquippedTitleText === "function")
+      ? AchievementsApp.getEquippedTitleText()
+      : "";
     const myAvatar = (typeof ProfileApp !== "undefined") ? ProfileApp.getOutgoingAvatar() : null;
-    return this.send({ type: "hello", name: myRawName, bio: myBio, avatar: myAvatar });
+    const payload = { type: "hello", name: myRawName, bio: myBio, title: myTitle, avatar: myAvatar };
+    if (this.role === "host") {
+      payload.ruleMode = this.ruleMode;
+    }
+    return this.send(payload);
   },
 
   init() {
     const btnCreate = document.getElementById("btn-online-create");
     const btnJoin = document.getElementById("btn-online-join");
     const codeInput = document.getElementById("online-code-input");
+    const ruleSelect = document.getElementById("online-rule-select");
     const btnCopy = document.getElementById("btn-online-copy");
     const btnCancel = document.getElementById("btn-online-cancel");
     const btnLeave = document.getElementById("btn-online-leave");
@@ -70,6 +116,16 @@ const OnlineMatch = {
 
     if (btnCreate) btnCreate.addEventListener("click", () => this.createRoom());
     if (btnJoin) btnJoin.addEventListener("click", () => this.joinRoom());
+    if (ruleSelect) {
+      ruleSelect.addEventListener("change", e => {
+        this.ruleMode = Othello.normalizeRuleMode(e.target.value);
+        this.syncRuleSelectorUI();
+        if (typeof PlayApp !== "undefined" && PlayApp.playMode === "online" && this.state === "idle") {
+          PlayApp.resetOnlineBoardState();
+        }
+      });
+    }
+    this.syncRuleSelectorUI();
     if (codeInput) {
       codeInput.addEventListener("keydown", e => {
         if (e.key === "Enter") {
@@ -104,6 +160,12 @@ const OnlineMatch = {
         if (msg) this.sendChatMessage(msg);
       });
     });
+
+    const stampBtn = document.getElementById("btn-online-stamp");
+    this.renderStampPicker();
+    if (stampBtn) {
+      stampBtn.addEventListener("click", () => this.toggleStampPicker());
+    }
 
     window.addEventListener("online", () => this.refreshAvailability());
     window.addEventListener("offline", () => {
@@ -201,6 +263,7 @@ const OnlineMatch = {
     this.role = "host";
     this.myColor = BLACK;
     this.roomCode = this.generateRoomCode();
+    this.ruleMode = this.getSelectedRuleMode();
     this.state = "creating";
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
@@ -309,6 +372,7 @@ const OnlineMatch = {
     this.role = "guest";
     this.myColor = WHITE;
     this.roomCode = code;
+    this.ruleMode = "standard";
     this.state = "connecting";
     this.gameStarted = false;
     this.rematchRequestedByMe = false;
@@ -373,16 +437,16 @@ const OnlineMatch = {
 
       if (this.role === "host") {
         this.myColor = BLACK;
-        this.send({ type: "start", hostColor: BLACK, roomCode: this.roomCode });
+        this.send({ type: "start", hostColor: BLACK, roomCode: this.roomCode, ruleMode: this.ruleMode });
         this.gameStarted = true;
         this.syncUI();
-        PlayApp.startOnlineMatch(this.myColor, false);
+        PlayApp.startOnlineMatch(this.myColor, false, this.ruleMode);
       } else {
         // ゲスト側：ホストからの start 通知を待つ（未着でも既定の白番で開始できるよう保険）
         this.syncUI();
         if (!this.gameStarted) {
           this.gameStarted = true;
-          PlayApp.startOnlineMatch(WHITE, false);
+          PlayApp.startOnlineMatch(WHITE, false, this.ruleMode);
         }
       }
     };
@@ -422,6 +486,8 @@ const OnlineMatch = {
         : String(data.bio || "").replace(/[\r\n]+/g, " ").trim().slice(0, 40);
       this.peerBio = (incomingBio && !isNgPlayerName(incomingBio)) ? incomingBio : "";
 
+      this.peerTitle = this.sanitizePeerTitle(data.title);
+
       this.peerAvatar = (typeof ProfileApp !== "undefined")
         ? ProfileApp.sanitizeRemoteAvatar(data.avatar)
         : null;
@@ -437,13 +503,14 @@ const OnlineMatch = {
       const hostColor = data.hostColor === WHITE ? WHITE : BLACK;
       const guestColor = Othello.opponent(hostColor);
       this.myColor = this.role === "host" ? hostColor : guestColor;
+      this.ruleMode = Othello.normalizeRuleMode(data.ruleMode);
       this.state = "playing";
       this.gameStarted = true;
       this.rematchRequestedByMe = false;
       this.rematchRequestedByPeer = false;
       this.sendHello();
       this.syncUI();
-      PlayApp.startOnlineMatch(this.myColor, false);
+      PlayApp.startOnlineMatch(this.myColor, false, this.ruleMode);
       return;
     }
 
@@ -485,6 +552,16 @@ const OnlineMatch = {
       return;
     }
 
+    if (data.type === "stamp") {
+      if (!this.isPlaying() || typeof StampCatalog === "undefined") return;
+      const stamp = StampCatalog.getById(data.stampId);
+      if (stamp) {
+        this.showStampPopup(this.getPeerDisplayName(), stamp);
+        this.playStampReceiveSound();
+      }
+      return;
+    }
+
     if (data.type === "leave") {
       this.disconnect(false, true, "相手が部屋を抜けました。", "warn");
     }
@@ -522,7 +599,7 @@ const OnlineMatch = {
     this.rematchRequestedByPeer = false;
     this.myColor = Othello.opponent(this.myColor);
     this.syncUI();
-    PlayApp.startOnlineMatch(this.myColor, true);
+    PlayApp.startOnlineMatch(this.myColor, true, this.ruleMode);
   },
 
   disconnect(notifyPeer = true, showStatus = true, customMsg = null, msgType = "") {
@@ -543,6 +620,8 @@ const OnlineMatch = {
     this.rematchRequestedByPeer = false;
     this.resetPeerProfile();
     this.clearChat();
+    this.closeStampPicker();
+    this.clearStampPopups();
 
     this.syncUI();
 
@@ -569,6 +648,8 @@ const OnlineMatch = {
     this.rematchRequestedByPeer = false;
     this.resetPeerProfile();
     this.clearChat();
+    this.closeStampPicker();
+    this.clearStampPopups();
 
     this.syncUI();
     if (PlayApp.playMode === "online") {
@@ -685,6 +766,7 @@ const OnlineMatch = {
     const waitNote = document.getElementById("online-peer-wait-note");
     const avatarEl = document.getElementById("online-peer-avatar");
     const nameEl = document.getElementById("online-peer-name");
+    const titleEl = document.getElementById("online-peer-title");
     const bioEl = document.getElementById("online-peer-bio");
 
     const isOnlineMode = typeof PlayApp !== "undefined" && PlayApp.playMode === "online";
@@ -703,6 +785,16 @@ const OnlineMatch = {
     }
     if (nameEl) {
       nameEl.textContent = this.getPeerDisplayName();
+    }
+    if (titleEl) {
+      const peerTitle = this.getPeerTitle();
+      if (peerTitle) {
+        titleEl.textContent = `🏅 ${peerTitle}`;
+        titleEl.style.display = "inline-flex";
+      } else {
+        titleEl.textContent = "";
+        titleEl.style.display = "none";
+      }
     }
     if (bioEl) {
       const bio = this.getPeerBio();
@@ -856,6 +948,7 @@ const OnlineMatch = {
     const btnCreate = document.getElementById("btn-online-create");
     const btnJoin = document.getElementById("btn-online-join");
     const codeInput = document.getElementById("online-code-input");
+    const ruleSelect = document.getElementById("online-rule-select");
     const roomCodeEl = document.getElementById("online-room-code");
     const activeCodeEl = document.getElementById("online-active-code");
 
@@ -867,6 +960,8 @@ const OnlineMatch = {
     if (btnCreate) btnCreate.disabled = disableLobbyInputs;
     if (btnJoin) btnJoin.disabled = disableLobbyInputs;
     if (codeInput) codeInput.disabled = disableLobbyInputs;
+    if (ruleSelect) ruleSelect.disabled = disableLobbyInputs;
+    this.syncRuleSelectorUI();
 
     const showLobby = this.state === "idle" || this.state === "creating" || this.state === "connecting";
     if (nameBar) {
@@ -911,8 +1006,182 @@ const OnlineMatch = {
     this.updateTurnUI();
     this.syncRematchUI();
     this.syncChatUI();
+    this.syncStampUI();
     if (typeof FriendService !== "undefined") {
       FriendService.renderInviteBanner();
     }
+  },
+
+  /* ---------- オンライン対戦クイックリアクション（スタンプ） ---------- */
+  renderStampPicker() {
+    const pickerEl = document.getElementById("online-stamp-picker");
+    if (!pickerEl || typeof StampCatalog === "undefined") return;
+    StampCatalog.renderPickerButtons(pickerEl, stamp => {
+      if (stamp && stamp.id) {
+        this.sendStamp(stamp.id);
+      }
+    });
+  },
+
+  syncStampUI() {
+    const playing = this.isPlaying();
+    const stampBtn = document.getElementById("btn-online-stamp");
+    const inCooldown = (Date.now() - this.lastStampSentAt) < this.STAMP_COOLDOWN_MS;
+    if (stampBtn) {
+      stampBtn.disabled = !playing || inCooldown;
+    }
+    if (!playing) {
+      this.closeStampPicker();
+    }
+  },
+
+  toggleStampPicker() {
+    if (!this.isPlaying()) return;
+    if (this.isStampPickerOpen) {
+      this.closeStampPicker();
+    } else {
+      this.openStampPicker();
+    }
+  },
+
+  openStampPicker() {
+    const pickerEl = document.getElementById("online-stamp-picker");
+    const btnEl = document.getElementById("btn-online-stamp");
+    if (!pickerEl || !this.isPlaying()) return;
+
+    if (!pickerEl.children.length) {
+      this.renderStampPicker();
+    }
+    this.isStampPickerOpen = true;
+    pickerEl.classList.add("is-open");
+    pickerEl.setAttribute("aria-hidden", "false");
+    if (btnEl) {
+      btnEl.classList.add("is-open");
+      btnEl.setAttribute("aria-expanded", "true");
+    }
+  },
+
+  closeStampPicker() {
+    const pickerEl = document.getElementById("online-stamp-picker");
+    const btnEl = document.getElementById("btn-online-stamp");
+    this.isStampPickerOpen = false;
+    if (pickerEl) {
+      pickerEl.classList.remove("is-open");
+      pickerEl.setAttribute("aria-hidden", "true");
+    }
+    if (btnEl) {
+      btnEl.classList.remove("is-open");
+      btnEl.setAttribute("aria-expanded", "false");
+    }
+  },
+
+  sendStamp(stampId) {
+    if (!this.isPlaying() || typeof StampCatalog === "undefined") return false;
+
+    const stamp = StampCatalog.getById(stampId);
+    if (!stamp) return false;
+
+    const now = Date.now();
+    if (now - this.lastStampSentAt < this.STAMP_COOLDOWN_MS) {
+      return false;
+    }
+
+    const ok = this.send({ type: "stamp", stampId: stamp.id });
+    if (!ok) return false;
+
+    this.lastStampSentAt = now;
+    this.closeStampPicker();
+    this.syncStampUI();
+
+    if (this.stampCooldownTimer) {
+      clearTimeout(this.stampCooldownTimer);
+    }
+    this.stampCooldownTimer = setTimeout(() => {
+      this.stampCooldownTimer = null;
+      this.syncStampUI();
+    }, this.STAMP_COOLDOWN_MS);
+
+    const myName = (typeof ProfileApp !== "undefined") ? ProfileApp.getName() : "あなた";
+    this.showStampPopup(myName, stamp);
+    return true;
+  },
+
+  playStampReceiveSound() {
+    if (typeof SoundFX === "undefined" || !SoundFX) return;
+    if (typeof SoundFX.enabled === "boolean" && !SoundFX.enabled) return;
+    try {
+      if (typeof SoundFX.playPlace === "function") {
+        SoundFX.playPlace();
+      } else if (typeof SoundFX.play === "function") {
+        SoundFX.play("place");
+      }
+    } catch (e) {
+      // 再生不可環境でも継続
+    }
+  },
+
+  showStampPopup(senderName, stamp) {
+    const hostEl = document.getElementById("online-stamp-popup-host");
+    if (!hostEl || !stamp || typeof StampCatalog === "undefined") return;
+
+    while (hostEl.children.length >= 2) {
+      hostEl.removeChild(hostEl.firstChild);
+    }
+
+    const popup = document.createElement("div");
+    popup.className = "online-stamp-popup";
+    popup.style.setProperty("--stamp-color", stamp.color);
+
+    const art = document.createElement("div");
+    art.className = "online-stamp-popup-art";
+    art.setAttribute("aria-hidden", "true");
+    const svgNode = StampCatalog.createSvgNode(stamp.svg);
+    if (svgNode) {
+      art.appendChild(svgNode);
+    }
+
+    const body = document.createElement("div");
+    body.className = "online-stamp-popup-body";
+
+    const sender = document.createElement("div");
+    sender.className = "online-stamp-popup-sender";
+    sender.textContent = senderName || "相手";
+
+    const label = document.createElement("div");
+    label.className = "online-stamp-popup-label";
+    label.textContent = stamp.label;
+
+    body.appendChild(sender);
+    body.appendChild(label);
+    popup.appendChild(art);
+    popup.appendChild(body);
+    hostEl.appendChild(popup);
+
+    requestAnimationFrame(() => {
+      popup.classList.add("is-visible");
+    });
+
+    const leaveDelay = Math.max(400, this.STAMP_POPUP_MS - 260);
+    setTimeout(() => {
+      popup.classList.add("is-leaving");
+    }, leaveDelay);
+
+    setTimeout(() => {
+      if (popup.parentNode === hostEl) {
+        hostEl.removeChild(popup);
+      }
+    }, this.STAMP_POPUP_MS);
+  },
+
+  clearStampPopups() {
+    const hostEl = document.getElementById("online-stamp-popup-host");
+    if (hostEl) {
+      hostEl.innerHTML = "";
+    }
+    if (this.stampCooldownTimer) {
+      clearTimeout(this.stampCooldownTimer);
+      this.stampCooldownTimer = null;
+    }
+    this.lastStampSentAt = 0;
   }
 };

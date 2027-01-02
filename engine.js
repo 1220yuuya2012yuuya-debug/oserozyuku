@@ -8,6 +8,51 @@ const DIRS = [
   [ 1, -1], [ 1, 0], [ 1, 1]
 ];
 
+const RULE_MODES = {
+  standard: {
+    id: "standard",
+    name: "通常ルール",
+    shortName: "通常",
+    badge: "",
+    description: "標準の中央4石から開始し、終局時に石が多い方が勝ちです。"
+  },
+  reverse: {
+    id: "reverse",
+    name: "逆転オセロ",
+    shortName: "逆転オセロ",
+    badge: "🔀 逆転オセロ（少ない方が勝ち）",
+    description: "標準の中央4石から開始し、終局時に石が少ない方が勝ちです（0対Nなら0石の勝ち）。"
+  },
+  four_corners: {
+    id: "four_corners",
+    name: "4隅スタート",
+    shortName: "4隅スタート",
+    badge: "📐 4隅スタート（a1・h8黒 / a8・h1白）",
+    description: "中央4石に加え、最初から4隅（a1・h8に黒、a8・h1に白）が置かれた状態で開始します。"
+  },
+  handicap_black: {
+    id: "handicap_black",
+    name: "黒ハンデ（黒に2隅）",
+    shortName: "黒ハンデ",
+    badge: "⚫ 黒ハンデ（a1・h8に黒2隅）",
+    description: "中央4石に加え、a1・h8に黒石を配置して開始します（黒番有利）。"
+  },
+  handicap_white: {
+    id: "handicap_white",
+    name: "白ハンデ（白に2隅）",
+    shortName: "白ハンデ",
+    badge: "⚪ 白ハンデ（a8・h1に白2隅）",
+    description: "中央4石に加え、a8・h1に白石を配置して開始します（白番有利）。"
+  },
+  parallel: {
+    id: "parallel",
+    name: "平行スタート",
+    shortName: "平行スタート",
+    badge: "🟰 平行スタート（中央が平行配置）",
+    description: "中央4石が斜めではなく、d4・e4に黒、d5・e5に白の平行配置から開始します。"
+  }
+};
+
 // ▼ ここに禁止したい名前（NGワード）をカンマ区切りで追加してください
 const NG_PLAYER_NAMES = [
   "木戸", "りょうま", "りんご", "リンゴ", "キド", "キドウ", "きど", "西川"
@@ -40,11 +85,68 @@ const Othello = {
     return player === BLACK ? WHITE : BLACK;
   },
 
-  createInitialBoard() {
+  normalizeRuleMode(ruleMode) {
+    if (typeof ruleMode === "string" && Object.prototype.hasOwnProperty.call(RULE_MODES, ruleMode)) {
+      return ruleMode;
+    }
+    return "standard";
+  },
+
+  getRuleModeInfo(ruleMode) {
+    return RULE_MODES[this.normalizeRuleMode(ruleMode)];
+  },
+
+  createInitialBoard(ruleMode = "standard") {
+    const mode = this.normalizeRuleMode(ruleMode);
     const b = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
+
+    if (mode === "parallel") {
+      // 平行スタート：d4=黒, e4=黒, d5=白, e5=白
+      b[3][3] = BLACK; b[3][4] = BLACK;
+      b[4][3] = WHITE; b[4][4] = WHITE;
+      return b;
+    }
+
+    // 標準の中央4石
     b[3][3] = WHITE; b[3][4] = BLACK;
     b[4][3] = BLACK; b[4][4] = WHITE;
+
+    if (mode === "four_corners") {
+      // 4隅スタート：a1=黒, h8=黒, a8=白, h1=白
+      b[0][0] = BLACK; b[7][7] = BLACK;
+      b[7][0] = WHITE; b[0][7] = WHITE;
+    } else if (mode === "handicap_black") {
+      // 黒ハンデ：a1・h8に黒石
+      b[0][0] = BLACK; b[7][7] = BLACK;
+    } else if (mode === "handicap_white") {
+      // 白ハンデ：a8・h1に白石
+      b[7][0] = WHITE; b[0][7] = WHITE;
+    }
+
     return b;
+  },
+
+  judgeWinner(board, ruleMode = "standard") {
+    const mode = this.normalizeRuleMode(ruleMode);
+    const { black, white } = this.countDiscs(board);
+    const isReverse = mode === "reverse";
+    let winner = EMPTY;
+
+    if (black !== white) {
+      if (isReverse) {
+        winner = black < white ? BLACK : WHITE;
+      } else {
+        winner = black > white ? BLACK : WHITE;
+      }
+    }
+
+    return {
+      black,
+      white,
+      winner,
+      isReverse,
+      isDraw: winner === EMPTY
+    };
   },
 
   parseBoard(rows) {
@@ -369,7 +471,9 @@ const Othello = {
    ============================================================================ */
 
 const OthelloAI = {
-  evaluateBoard(board, player) {
+  evaluateBoard(board, player, ruleMode = "standard") {
+    const isReverse = Othello.normalizeRuleMode(ruleMode) === "reverse";
+    const sign = isReverse ? -1 : 1;
     const opp = Othello.opponent(player);
     const counts = Othello.countDiscs(board);
     const myMoves = Othello.getValidMoves(board, player);
@@ -377,7 +481,7 @@ const OthelloAI = {
 
     if (myMoves.length === 0 && oppMoves.length === 0) {
       const diff = (player === BLACK ? counts.black - counts.white : counts.white - counts.black);
-      return diff * 1000;
+      return diff * 1000 * sign;
     }
 
     const dangerMap = Othello.getDangerMap(board);
@@ -397,14 +501,16 @@ const OthelloAI = {
     const discDiff = player === BLACK ? counts.black - counts.white : counts.white - counts.black;
     const discWeight = counts.empty <= 12 ? 8 : (counts.empty >= 44 ? -1.5 : 0);
 
-    return posScore + mobilityScore + discDiff * discWeight;
+    return (posScore + mobilityScore + discDiff * discWeight) * sign;
   },
 
-  pickLv1(board, moves) {
-    let bestVal = -Infinity;
+  pickLv1(board, moves, ruleMode = "standard") {
+    const isReverse = Othello.normalizeRuleMode(ruleMode) === "reverse";
+    let bestVal = isReverse ? Infinity : -Infinity;
     let bestList = [];
     for (const m of moves) {
-      if (m.flips.length > bestVal) {
+      const better = isReverse ? (m.flips.length < bestVal) : (m.flips.length > bestVal);
+      if (better) {
         bestVal = m.flips.length;
         bestList = [m];
       } else if (m.flips.length === bestVal) {
@@ -414,7 +520,9 @@ const OthelloAI = {
     return bestList[Math.floor(Math.random() * bestList.length)];
   },
 
-  pickLv2(board, player, moves) {
+  pickLv2(board, player, moves, ruleMode = "standard") {
+    const isReverse = Othello.normalizeRuleMode(ruleMode) === "reverse";
+    const sign = isReverse ? -1 : 1;
     const dangerMap = Othello.getDangerMap(board);
     const opp = Othello.opponent(player);
     let bestScore = -Infinity;
@@ -431,7 +539,7 @@ const OthelloAI = {
       else if (dangerMap[key] === "X") score -= 80;
       else if (dangerMap[key] === "C") score -= 35;
 
-      score += Math.random() * 2;
+      score = score * sign + Math.random() * 2;
       if (score > bestScore) {
         bestScore = score;
         bestMove = m;
@@ -440,23 +548,23 @@ const OthelloAI = {
     return bestMove;
   },
 
-  alphaBeta(board, depth, alpha, beta, current, rootPlayer) {
+  alphaBeta(board, depth, alpha, beta, current, rootPlayer, ruleMode = "standard") {
     const moves = Othello.getValidMoves(board, current);
     const opp = Othello.opponent(current);
 
-    if (depth === 0) return this.evaluateBoard(board, rootPlayer);
+    if (depth === 0) return this.evaluateBoard(board, rootPlayer, ruleMode);
 
     if (moves.length === 0) {
       const oppMoves = Othello.getValidMoves(board, opp);
-      if (oppMoves.length === 0) return this.evaluateBoard(board, rootPlayer);
-      return this.alphaBeta(board, depth - 1, alpha, beta, opp, rootPlayer);
+      if (oppMoves.length === 0) return this.evaluateBoard(board, rootPlayer, ruleMode);
+      return this.alphaBeta(board, depth - 1, alpha, beta, opp, rootPlayer, ruleMode);
     }
 
     if (current === rootPlayer) {
       let best = -Infinity;
       for (const m of moves) {
         const next = Othello.applyMove(board, m.r, m.c, current, m.flips);
-        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer);
+        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer, ruleMode);
         if (val > best) best = val;
         if (best > alpha) alpha = best;
         if (beta <= alpha) break;
@@ -466,7 +574,7 @@ const OthelloAI = {
       let best = Infinity;
       for (const m of moves) {
         const next = Othello.applyMove(board, m.r, m.c, current, m.flips);
-        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer);
+        const val = this.alphaBeta(next, depth - 1, alpha, beta, opp, rootPlayer, ruleMode);
         if (val < best) best = val;
         if (best < beta) beta = best;
         if (beta <= alpha) break;
@@ -475,7 +583,9 @@ const OthelloAI = {
     }
   },
 
-  pickLv3(board, player, moves) {
+  pickLv3(board, player, moves, ruleMode = "standard") {
+    const isReverse = Othello.normalizeRuleMode(ruleMode) === "reverse";
+    const sign = isReverse ? -1 : 1;
     const counts = Othello.countDiscs(board);
     const depth = counts.empty <= 10 ? 4 : 3;
     const opp = Othello.opponent(player);
@@ -484,8 +594,8 @@ const OthelloAI = {
 
     for (const m of moves) {
       const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
-      const libBonus = -Othello.calcLiberty(board, m.r, m.c, m.flips) * 0.8;
-      const val = this.alphaBeta(next, depth - 1, -Infinity, Infinity, opp, player) + libBonus;
+      const libBonus = -Othello.calcLiberty(board, m.r, m.c, m.flips) * 0.8 * sign;
+      const val = this.alphaBeta(next, depth - 1, -Infinity, Infinity, opp, player, ruleMode) + libBonus;
       if (val > bestScore) {
         bestScore = val;
         bestMove = m;
@@ -707,33 +817,36 @@ const OthelloAI = {
     return this.pickLv2(board, player, moves);
   },
 
-  chooseMove(board, player, level) {
+  chooseMove(board, player, level, ruleMode = "standard") {
+    const mode = Othello.normalizeRuleMode(ruleMode);
     const moves = Othello.getValidMoves(board, player);
     if (moves.length === 0) return null;
-    if (level === 1) return this.pickLv1(board, moves);
-    if (level === 2) return this.pickLv2(board, player, moves);
-    return this.pickLv3(board, player, moves);
+    if (level === 1) return this.pickLv1(board, moves, mode);
+    if (level === 2) return this.pickLv2(board, player, moves, mode);
+    return this.pickLv3(board, player, moves, mode);
   },
 
   // 簡易AI参考値（Book未登録時にユーザーが明示ONにした場合のみ使用）
-  getReferenceScores(board, player, legalMoves) {
+  getReferenceScores(board, player, legalMoves, ruleMode = "standard") {
+    const mode = Othello.normalizeRuleMode(ruleMode);
     const opp = Othello.opponent(player);
     const map = {};
     for (const m of legalMoves) {
       const next = Othello.applyMove(board, m.r, m.c, player, m.flips);
-      const raw = this.alphaBeta(next, 1, -Infinity, Infinity, opp, player);
+      const raw = this.alphaBeta(next, 1, -Infinity, Infinity, opp, player, mode);
       const scaled = Math.max(-99, Math.min(99, Math.round(raw / 15)));
       map[`${m.r},${m.c}`] = scaled;
     }
     return map;
   },
 
-  getHint(board, player) {
+  getHint(board, player, ruleMode = "standard") {
+    const mode = Othello.normalizeRuleMode(ruleMode);
     const moves = Othello.getValidMoves(board, player);
     if (moves.length === 0) return null;
 
-    // Bookが有効で登録手があれば優先して提示
-    if (EdaxBookEngine.valid) {
+    // 通常ルールかつBookが有効で登録手があれば優先して提示（カスタムルール時は自動スキップ）
+    if (mode === "standard" && EdaxBookEngine.valid) {
       const evalRes = EdaxBookEngine.evaluateLegalMoves(board, player, moves);
       if (evalRes.hasAny) {
         let bestMove = null;
@@ -756,9 +869,21 @@ const OthelloAI = {
       }
     }
 
-    const best = this.pickLv3(board, player, moves);
+    const best = this.pickLv3(board, player, moves, mode);
     const lib = Othello.calcLiberty(board, best.r, best.c, best.flips);
     const isCorner = (best.r === 0 || best.r === 7) && (best.c === 0 || best.c === 7);
+
+    if (mode === "reverse") {
+      let reason = `石を減らしやすい展開を狙える手です（逆転オセロAI）。`;
+      if (!isCorner) {
+        const dangerMap = Othello.getDangerMap(board);
+        const tag = dangerMap[`${best.r},${best.c}`];
+        if (tag === "X" || tag === "C") {
+          reason = `相手に隅を取らせて石を増やさせる狙いの手です（逆転オセロAI）。`;
+        }
+      }
+      return { move: best, reason };
+    }
 
     let reason = `開放度 ${lib} でバランスが良い手です（簡易AI）。`;
     if (isCorner) reason = "隅を確保できる絶好のチャンスです！";

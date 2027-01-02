@@ -8,8 +8,119 @@ const TutorialApp = {
   tourIndex: 0,
   isModalOpen: false,
   isTourActive: false,
+  activeTourSteps: null,
+  activeFeatureKey: null,
   repositionRaf: null,
   scrollTimer: null,
+
+  FEATURE_GUIDES: {
+    lab: {
+      storageKey: "othello_feature_guide_lab_v1",
+      tab: "lab",
+      steps: [
+        {
+          selector: "#btn-lab-mode-kifu",
+          title: "棋譜再生・保存タブ",
+          body: "ようこそ検討室へ！ここでは対局の振り返りと局面研究ができます。まずは『棋譜再生・保存』モードから見てみましょう。",
+          scrollTop: true,
+          beforeShow() {
+            if (typeof LabApp !== "undefined" && typeof LabApp.setLabMode === "function") {
+              LabApp.setLabMode("kifu");
+            }
+          }
+        },
+        {
+          selector: "#lab-kifu-io-area",
+          title: "棋譜一覧・読み込み／コピー欄",
+          body: "CPU戦や友達対戦が終わると棋譜が自動でここに保存されます。『f5d6c3...』形式の文字列をコピーして友達に送ったり、貼り付けて読み込むこともできます！",
+          beforeShow() {
+            if (typeof LabApp !== "undefined" && typeof LabApp.setLabMode === "function") {
+              LabApp.setLabMode("kifu");
+            }
+          }
+        },
+        {
+          selector: ".kifu-playback-card",
+          title: "再生コントロール",
+          body: "1手ずつ戻したり自動再生で振り返れます。気になる局面があったら『この局面を自由検討盤で開く』でそのまま研究に移れます！",
+          beforeShow() {
+            if (typeof LabApp !== "undefined" && typeof LabApp.setLabMode === "function") {
+              LabApp.setLabMode("kifu");
+            }
+          }
+        },
+        {
+          selector: "#btn-lab-mode-editor",
+          title: "自由検討盤タブ",
+          body: "続いて『自由検討盤』モードです！好きな石の配置を作って、いろんな局面を自由に研究できます。",
+          scrollTop: true,
+          beforeShow() {
+            if (typeof LabApp !== "undefined" && typeof LabApp.setLabMode === "function") {
+              LabApp.setLabMode("editor");
+            }
+          }
+        },
+        {
+          selector: "#editor-edit-controls",
+          title: "編集パレット",
+          body: "編集モードで盤面をタップして石を自由に並べられます。『打って試す』に切り替えると、そこから実際に合法手を打って手順を確認できます！",
+          beforeShow() {
+            if (typeof LabApp !== "undefined") {
+              if (typeof LabApp.setLabMode === "function") LabApp.setLabMode("editor");
+              if (typeof LabApp.setEditorSubMode === "function") LabApp.setEditorSubMode("edit");
+            }
+          }
+        },
+        {
+          selector: "#lab-editor-ai-card",
+          title: "最善手チェック＆CPU対戦",
+          body: "『最善手を調べる』でAIやBookの候補手を確認したり、『この局面からCPUと対戦』で苦手な終盤だけを練習することもできます！ぜひ活用してみてください！",
+          beforeShow() {
+            if (typeof LabApp !== "undefined" && typeof LabApp.setLabMode === "function") {
+              LabApp.setLabMode("editor");
+            }
+          }
+        }
+      ]
+    },
+    achievements: {
+      storageKey: "othello_feature_guide_achievements_v1",
+      tab: "records",
+      steps: [
+        {
+          selector: ".profile-hero-card",
+          title: "プロフィールカードの称号＆連続日数",
+          body: "実績を解除すると称号を装備でき、オンライン対戦で相手にも表示されます！",
+          scrollTop: true
+        },
+        {
+          selector: "#skin-selector-panel",
+          title: "盤面＆石の着せ替えスキン",
+          body: "木目調やサイバーネオンなど、盤面の見た目をいつでも着せ替えできます。実績を集めると限定スキンも解放されます！"
+        },
+        {
+          selector: "#achievements-panel",
+          title: "実績・バッジ一覧",
+          body: "学習や対局を進めるだけで自動でトロフィーが貯まります。コンプリートを目指してみよう！"
+        }
+      ]
+    },
+    friend_chat: {
+      storageKey: "othello_feature_guide_friend_chat_v1",
+      steps: [
+        {
+          selector: "#friend-chat-messages",
+          title: "フレンドチャット",
+          body: "フレンドとリアルタイムでチャットできます！対戦の約束や感想戦に使ってみよう。"
+        },
+        {
+          selector: "#friend-chat-head",
+          title: "オンライン表示",
+          body: "フレンド一覧の緑マークはオンライン中（今アプリを開いている）の合図です！"
+        }
+      ]
+    }
+  },
 
   TOUR_STEPS: [
     {
@@ -44,10 +155,36 @@ const TutorialApp = {
     this.bindModalEvents();
     this.bindTourEvents();
     this.bindHelpEvents();
+    this.bindFeatureAutoTriggers();
 
     if (!this.isDone()) {
       this.startFull();
     }
+  },
+
+  bindFeatureAutoTriggers() {
+    const recordsTab = document.getElementById("tab-records");
+    if (!recordsTab || recordsTab.__achGuideObserved) return;
+    recordsTab.__achGuideObserved = true;
+
+    const triggerIfActive = () => {
+      if (!recordsTab.classList.contains("active")) return;
+      if (this.isFeatureGuideDone("achievements")) return;
+      setTimeout(() => {
+        if (recordsTab.classList.contains("active")) {
+          this.startFeatureGuide("achievements", false);
+        }
+      }, 120);
+    };
+
+    if (typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver(() => {
+        triggerIfActive();
+      });
+      observer.observe(recordsTab, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    triggerIfActive();
   },
 
   /* ---------- 完了フラグ管理 ---------- */
@@ -78,15 +215,40 @@ const TutorialApp = {
     this.renderModalStep();
   },
 
-  startTour() {
+  getActiveTourSteps() {
+    return Array.isArray(this.activeTourSteps) && this.activeTourSteps.length > 0
+      ? this.activeTourSteps
+      : this.TOUR_STEPS;
+  },
+
+  isFeatureGuideDone(featureKey) {
+    const guide = this.FEATURE_GUIDES[featureKey];
+    if (!guide || !guide.storageKey) return true;
+    try {
+      return localStorage.getItem(guide.storageKey) === "1";
+    } catch (e) {
+      return false;
+    }
+  },
+
+  markFeatureGuideDone(featureKey) {
+    const guide = this.FEATURE_GUIDES[featureKey];
+    if (!guide || !guide.storageKey) return;
+    try {
+      localStorage.setItem(guide.storageKey, "1");
+    } catch (e) {
+      // 保存不可環境でもそのまま継続
+    }
+  },
+
+  openTourUI(steps, featureKey = null) {
+    if (!Array.isArray(steps) || steps.length === 0) return;
     this.closeModal();
     if (typeof DrawerUI !== "undefined") DrawerUI.close();
     if (typeof GlossaryUI !== "undefined") GlossaryUI.close();
 
-    if (typeof switchTab === "function") {
-      switchTab("home");
-    }
-
+    this.activeTourSteps = steps;
+    this.activeFeatureKey = featureKey;
     this.isTourActive = true;
     this.tourIndex = 0;
 
@@ -107,6 +269,38 @@ const TutorialApp = {
     }
 
     this.showTourStep(0);
+  },
+
+  startTour() {
+    if (typeof switchTab === "function") {
+      switchTab("home");
+    }
+    this.openTourUI(this.TOUR_STEPS, null);
+  },
+
+  // 新機能ごとの初回訪問ミニガイド（force=true でヘルプ等から再表示）
+  startFeatureGuide(featureKey, force = false) {
+    const guide = this.FEATURE_GUIDES[featureKey];
+    if (!guide || !Array.isArray(guide.steps) || guide.steps.length === 0) return;
+    if (!force && this.isFeatureGuideDone(featureKey)) return;
+    if (!force && (this.isModalOpen || this.isTourActive)) return;
+
+    if (guide.tab && typeof switchTab === "function") {
+      const isAlreadyOnTab = typeof currentActiveTab !== "undefined" && currentActiveTab === guide.tab;
+      if (!isAlreadyOnTab) {
+        switchTab(guide.tab);
+      }
+    }
+
+    this.openTourUI(guide.steps, featureKey);
+  },
+
+  finishActiveTour() {
+    if (this.activeFeatureKey) {
+      this.stopTour(true);
+    } else {
+      this.finishAll();
+    }
   },
 
   finishAll() {
@@ -186,7 +380,9 @@ const TutorialApp = {
 
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
-        if (this.isModalOpen || this.isTourActive) {
+        if (this.isTourActive) {
+          this.finishActiveTour();
+        } else if (this.isModalOpen) {
           this.finishAll();
         }
       }
@@ -484,16 +680,17 @@ const TutorialApp = {
 
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
-        if (this.tourIndex < this.TOUR_STEPS.length - 1) {
+        const steps = this.getActiveTourSteps();
+        if (this.tourIndex < steps.length - 1) {
           this.showTourStep(this.tourIndex + 1);
         } else {
-          this.finishAll();
+          this.finishActiveTour();
         }
       });
     }
 
     if (skipBtn) {
-      skipBtn.addEventListener("click", () => this.finishAll());
+      skipBtn.addEventListener("click", () => this.finishActiveTour());
     }
 
     if (backdrop) {
@@ -512,7 +709,10 @@ const TutorialApp = {
   },
 
   stopTour(saveFlag = true) {
+    const finishedFeatureKey = this.activeFeatureKey;
     this.isTourActive = false;
+    this.activeTourSteps = null;
+    this.activeFeatureKey = null;
     if (this.repositionRaf) {
       cancelAnimationFrame(this.repositionRaf);
       this.repositionRaf = null;
@@ -538,16 +738,26 @@ const TutorialApp = {
       popover.setAttribute("aria-hidden", "true");
     }
     if (saveFlag) {
-      this.markDone();
+      if (finishedFeatureKey) {
+        this.markFeatureGuideDone(finishedFeatureKey);
+      } else {
+        this.markDone();
+      }
     }
   },
 
   showTourStep(index) {
     if (!this.isTourActive) return;
-    const clamped = Math.max(0, Math.min(index, this.TOUR_STEPS.length - 1));
+    const steps = this.getActiveTourSteps();
+    if (steps.length === 0) return;
+    const clamped = Math.max(0, Math.min(index, steps.length - 1));
     this.tourIndex = clamped;
-    const step = this.TOUR_STEPS[clamped];
+    const step = steps[clamped];
     if (!step) return;
+
+    if (typeof step.beforeShow === "function") {
+      step.beforeShow();
+    }
 
     const countEl = document.getElementById("tour-step-count");
     const titleEl = document.getElementById("tour-title");
@@ -555,11 +765,11 @@ const TutorialApp = {
     const prevBtn = document.getElementById("btn-tour-prev");
     const nextBtn = document.getElementById("btn-tour-next");
 
-    if (countEl) countEl.textContent = `${clamped + 1} / ${this.TOUR_STEPS.length}`;
+    if (countEl) countEl.textContent = `${clamped + 1} / ${steps.length}`;
     if (titleEl) titleEl.textContent = step.title;
     if (bodyEl) bodyEl.textContent = step.body;
     if (prevBtn) prevBtn.disabled = clamped === 0;
-    if (nextBtn) nextBtn.textContent = clamped === this.TOUR_STEPS.length - 1 ? "終了" : "次へ →";
+    if (nextBtn) nextBtn.textContent = clamped === steps.length - 1 ? "終了" : "次へ →";
 
     const target = document.querySelector(step.selector);
     if (target) {
@@ -592,7 +802,8 @@ const TutorialApp = {
 
   positionTourElements() {
     if (!this.isTourActive) return;
-    const step = this.TOUR_STEPS[this.tourIndex];
+    const steps = this.getActiveTourSteps();
+    const step = steps[this.tourIndex];
     const target = step ? document.querySelector(step.selector) : null;
     const spotlight = document.getElementById("tutorial-spotlight");
     const popover = document.getElementById("tutorial-popover");
@@ -662,6 +873,8 @@ const TutorialApp = {
     const replayFullBtn = document.getElementById("btn-help-replay-full");
     const replayTourBtn = document.getElementById("btn-help-replay-tour");
     const pwaBtn = document.getElementById("btn-help-pwa-guide");
+    const labGuideBtn = document.getElementById("btn-help-lab-guide");
+    const achGuideBtn = document.getElementById("btn-help-achievements-guide");
 
     if (replayFullBtn) {
       replayFullBtn.addEventListener("click", () => this.startFull());
@@ -674,6 +887,16 @@ const TutorialApp = {
         if (typeof PwaGuideUI !== "undefined" && typeof PwaGuideUI.open === "function") {
           PwaGuideUI.open();
         }
+      });
+    }
+    if (labGuideBtn) {
+      labGuideBtn.addEventListener("click", () => {
+        this.startFeatureGuide("lab", true);
+      });
+    }
+    if (achGuideBtn) {
+      achGuideBtn.addEventListener("click", () => {
+        this.startFeatureGuide("achievements", true);
       });
     }
   }

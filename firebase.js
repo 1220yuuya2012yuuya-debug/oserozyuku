@@ -68,12 +68,59 @@ const CloudSync = {
     return Boolean(this.user && this.isAvailable());
   },
 
+  /* ---------- 実績・称号・スキン変更時の自動クラウド保存フック ---------- */
+  bindAchievementsSyncHooks() {
+    if (typeof AchievementsApp === "undefined" || AchievementsApp.__cloudSyncHooked) return;
+    AchievementsApp.__cloudSyncHooked = true;
+
+    if (typeof AchievementsApp.unlock === "function") {
+      const origUnlock = AchievementsApp.unlock.bind(AchievementsApp);
+      AchievementsApp.unlock = (...args) => {
+        const unlockedNow = origUnlock(...args);
+        if (unlockedNow) {
+          this.scheduleSave();
+        }
+        return unlockedNow;
+      };
+    }
+
+    if (typeof AchievementsApp.equipTitle === "function") {
+      const origEquip = AchievementsApp.equipTitle.bind(AchievementsApp);
+      AchievementsApp.equipTitle = (...args) => {
+        const prevTitle = AchievementsApp.state ? AchievementsApp.state.equippedTitle : "";
+        const res = origEquip(...args);
+        const nextTitle = AchievementsApp.state ? AchievementsApp.state.equippedTitle : "";
+        if (prevTitle !== nextTitle) {
+          this.scheduleSave();
+          if (typeof OnlineMatch !== "undefined" && typeof OnlineMatch.isPlaying === "function" && OnlineMatch.isPlaying()) {
+            OnlineMatch.sendHello();
+          }
+        }
+        return res;
+      };
+    }
+
+    if (typeof AchievementsApp.selectSkin === "function") {
+      const origSelectSkin = AchievementsApp.selectSkin.bind(AchievementsApp);
+      AchievementsApp.selectSkin = (...args) => {
+        const prevSkin = AchievementsApp.state ? AchievementsApp.state.selectedSkin : "";
+        const res = origSelectSkin(...args);
+        const nextSkin = AchievementsApp.state ? AchievementsApp.state.selectedSkin : "";
+        if (prevSkin !== nextSkin) {
+          this.scheduleSave();
+        }
+        return res;
+      };
+    }
+  },
+
   /* ---------- 初期化 ---------- */
   init() {
     if (this.initialized) return;
     this.initialized = true;
 
     this.bindUIEvents();
+    this.bindAchievementsSyncHooks();
 
     window.addEventListener("online", () => {
       if (!this.sdkReady && !this.isFileProtocol() && this.hasFirebaseSdk()) {
@@ -102,6 +149,9 @@ const CloudSync = {
 
     if (typeof FriendService !== "undefined") {
       FriendService.init();
+    }
+    if (typeof FriendChatApp !== "undefined") {
+      FriendChatApp.init();
     }
 
     if (this.isFileProtocol() || !this.hasFirebaseSdk()) {
@@ -396,6 +446,9 @@ const CloudSync = {
         this.clearSaveTimer();
         await this.saveNow();
       }
+      if (typeof FriendChatApp !== "undefined") {
+        await FriendChatApp.markOffline();
+      }
       await this.auth.signOut();
       this.friendCode = "";
       this.setMessage("ログアウトしました（ローカルのデータは端末に残っています）。", "");
@@ -489,11 +542,36 @@ const CloudSync = {
         }
       : { theme: "light", soundEnabled: true, soundVolume: 50 };
 
+    let achievements = {
+      unlocked: [],
+      equippedTitle: "",
+      selectedSkin: "classic",
+      streakCount: 1,
+      lastLoginDate: ""
+    };
+    if (typeof AchievementsApp !== "undefined" && AchievementsApp.state) {
+      const st = AchievementsApp.state;
+      const unlockedIds = (st.unlocked && typeof st.unlocked === "object" && !Array.isArray(st.unlocked))
+        ? Object.keys(st.unlocked).filter(id => Boolean(st.unlocked[id]))
+        : this.sanitizeStringArray(st.unlocked);
+      const streak = Number(st.streakCount);
+      achievements = {
+        unlocked: unlockedIds,
+        equippedTitle: typeof st.equippedTitle === "string" ? st.equippedTitle : "",
+        selectedSkin: typeof st.selectedSkin === "string" ? st.selectedSkin : "classic",
+        streakCount: Number.isFinite(streak) && streak >= 1 ? Math.floor(streak) : 1,
+        lastLoginDate: (typeof st.lastLoginDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(st.lastLoginDate))
+          ? st.lastLoginDate
+          : ""
+      };
+    }
+
     return {
       profile,
       progress,
       records: { levels },
-      settings
+      settings,
+      achievements
     };
   },
 
@@ -643,6 +721,83 @@ const CloudSync = {
     return { theme, soundEnabled, soundVolume };
   },
 
+  mergeAchievements(cloudAch, localAch) {
+    const extractIds = raw => {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return this.sanitizeStringArray(raw);
+      if (typeof raw === "object") {
+        return this.sanitizeStringArray(Object.keys(raw).filter(k => Boolean(raw[k])));
+      }
+      return [];
+    };
+
+    const cloudIds = cloudAch && typeof cloudAch === "object" ? extractIds(cloudAch.unlocked) : [];
+    const localIds = localAch && typeof localAch === "object" ? extractIds(localAch.unlocked) : [];
+    const unlockedSet = new Set();
+    [...cloudIds, ...localIds].forEach(id => {
+      if (typeof AchievementsApp === "undefined" || typeof AchievementsApp.getAchievementDef !== "function" || AchievementsApp.getAchievementDef(id)) {
+        unlockedSet.add(id);
+      }
+    });
+    const unlocked = Array.from(unlockedSet);
+
+    const cloudTitle = (cloudAch && typeof cloudAch.equippedTitle === "string" && unlockedSet.has(cloudAch.equippedTitle))
+      ? cloudAch.equippedTitle
+      : "";
+    const localTitle = (localAch && typeof localAch.equippedTitle === "string" && unlockedSet.has(localAch.equippedTitle))
+      ? localAch.equippedTitle
+      : "";
+    const equippedTitle = cloudTitle || localTitle || "";
+
+    const isSkinUsable = skinId => {
+      if (typeof skinId !== "string" || !skinId) return false;
+      if (typeof AchievementsApp !== "undefined" && typeof AchievementsApp.getSkinDef === "function") {
+        const def = AchievementsApp.getSkinDef(skinId);
+        return Boolean(def && unlocked.length >= def.requiredCount);
+      }
+      return true;
+    };
+    const cloudSkin = (cloudAch && isSkinUsable(cloudAch.selectedSkin)) ? cloudAch.selectedSkin : "";
+    const localSkin = (localAch && isSkinUsable(localAch.selectedSkin)) ? localAch.selectedSkin : "";
+    let selectedSkin = "classic";
+    if (cloudSkin && cloudSkin !== "classic") {
+      selectedSkin = cloudSkin;
+    } else if (localSkin && localSkin !== "classic") {
+      selectedSkin = localSkin;
+    } else if (cloudSkin) {
+      selectedSkin = cloudSkin;
+    } else if (localSkin) {
+      selectedSkin = localSkin;
+    }
+
+    const normStreak = v => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+    };
+    const streakCount = Math.max(
+      normStreak(cloudAch && cloudAch.streakCount),
+      normStreak(localAch && localAch.streakCount)
+    );
+
+    const normDate = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : "";
+    const cloudDate = normDate(cloudAch && cloudAch.lastLoginDate);
+    const localDate = normDate(localAch && localAch.lastLoginDate);
+    let lastLoginDate = "";
+    if (cloudDate && localDate) {
+      lastLoginDate = cloudDate >= localDate ? cloudDate : localDate;
+    } else {
+      lastLoginDate = cloudDate || localDate || "";
+    }
+
+    return {
+      unlocked,
+      equippedTitle,
+      selectedSkin,
+      streakCount,
+      lastLoginDate
+    };
+  },
+
   mergeCloudAndLocal(cloudDoc, localData) {
     const cloudProgress = (cloudDoc && cloudDoc.progress && typeof cloudDoc.progress === "object")
       ? cloudDoc.progress
@@ -663,6 +818,7 @@ const CloudSync = {
     const mergedRecords = this.mergeRecords(cloudDoc ? cloudDoc.records : null, localData.records);
     const mergedProfile = this.mergeProfile(cloudDoc ? cloudDoc.profile : null, localData.profile);
     const mergedSettings = this.mergeSettings(cloudDoc ? cloudDoc.settings : null, localData.settings);
+    const mergedAchievements = this.mergeAchievements(cloudDoc ? cloudDoc.achievements : null, localData.achievements);
 
     const friendCode = (cloudDoc && this.isValidFriendCode(cloudDoc.friendCode))
       ? cloudDoc.friendCode
@@ -674,6 +830,7 @@ const CloudSync = {
       progress: mergedProgress,
       records: mergedRecords,
       settings: mergedSettings,
+      achievements: mergedAchievements,
       updatedAt: Date.now()
     };
   },
@@ -756,7 +913,52 @@ const CloudSync = {
         SettingsApp.saveSettings();
       }
 
-      // 7. 対戦画面HUDの更新
+      // 7. 実績・称号・盤面スキン
+      if (typeof AchievementsApp !== "undefined" && merged.achievements) {
+        const ach = merged.achievements;
+        const prevUnlocked = (AchievementsApp.state && AchievementsApp.state.unlocked && typeof AchievementsApp.state.unlocked === "object")
+          ? AchievementsApp.state.unlocked
+          : {};
+        const nextUnlocked = {};
+        const now = Date.now();
+        this.sanitizeStringArray(ach.unlocked).forEach(id => {
+          if (typeof AchievementsApp.getAchievementDef !== "function" || AchievementsApp.getAchievementDef(id)) {
+            const existingTs = Number(prevUnlocked[id]);
+            nextUnlocked[id] = Number.isFinite(existingTs) && existingTs > 0 ? existingTs : now;
+          }
+        });
+
+        AchievementsApp.state.unlocked = nextUnlocked;
+        AchievementsApp.state.equippedTitle = (typeof ach.equippedTitle === "string" && nextUnlocked[ach.equippedTitle])
+          ? ach.equippedTitle
+          : "";
+        AchievementsApp.state.selectedSkin = (typeof ach.selectedSkin === "string")
+          ? ach.selectedSkin
+          : "classic";
+        const streak = Number(ach.streakCount);
+        AchievementsApp.state.streakCount = Number.isFinite(streak) && streak >= 1 ? Math.floor(streak) : 1;
+        AchievementsApp.state.lastLoginDate = (typeof ach.lastLoginDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ach.lastLoginDate))
+          ? ach.lastLoginDate
+          : "";
+
+        if (typeof AchievementsApp.checkRetroactive === "function") {
+          AchievementsApp.checkRetroactive(true);
+        }
+        if (typeof AchievementsApp.ensureValidSkin === "function") {
+          AchievementsApp.ensureValidSkin();
+        }
+        if (typeof AchievementsApp.applyBoardSkin === "function") {
+          AchievementsApp.applyBoardSkin(AchievementsApp.state.selectedSkin);
+        }
+        if (typeof AchievementsApp.saveState === "function") {
+          AchievementsApp.saveState();
+        }
+        if (typeof AchievementsApp.renderAll === "function") {
+          AchievementsApp.renderAll();
+        }
+      }
+
+      // 8. 対戦画面HUDの更新
       if (typeof PlayApp !== "undefined") {
         PlayApp.render();
       }
@@ -797,6 +999,7 @@ const CloudSync = {
           progress: localData.progress,
           records: localData.records,
           settings: localData.settings,
+          achievements: localData.achievements,
           updatedAt: Date.now()
         };
         await ref.set(payload, { merge: true });
@@ -805,6 +1008,7 @@ const CloudSync = {
         payload = this.mergeCloudAndLocal(cloudDoc, localData);
         this.friendCode = payload.friendCode;
         this.applyMergedDataToLocal(payload);
+        payload.achievements = this.collectLocalData().achievements;
         await ref.set(payload, { merge: true });
       }
 
@@ -862,6 +1066,7 @@ const CloudSync = {
         progress: localData.progress,
         records: localData.records,
         settings: localData.settings,
+        achievements: localData.achievements,
         updatedAt: Date.now()
       };
       await this.db.collection("users").doc(this.user.uid).set(payload, { merge: true });
@@ -907,9 +1112,21 @@ const CloudSync = {
     }
   },
 
-  // ボタン②「すべての記録をリセット」：friendCode は維持し、progress/records/profile/settings を初期化状態で即時上書き
+  // ボタン②「すべての記録をリセット」：friendCode は維持し、progress/records/profile/settings/achievements を初期化状態で即時上書き
   async saveFullResetNow() {
     this.clearSaveTimer();
+
+    // ローカルの実績・称号・盤面スキンも確実に初期化（保存フックの誤発火を防ぐためガード付き）
+    if (typeof AchievementsApp !== "undefined" && typeof AchievementsApp.resetAll === "function") {
+      const prevApplying = this.isApplyingCloud;
+      this.isApplyingCloud = true;
+      try {
+        AchievementsApp.resetAll();
+      } finally {
+        this.isApplyingCloud = prevApplying;
+      }
+    }
+
     if (!this.user || !this.isAvailable()) {
       return { ok: false, skipped: true };
     }
@@ -939,6 +1156,7 @@ const CloudSync = {
           }
         },
         settings: localData.settings,
+        achievements: localData.achievements,
         updatedAt: Date.now()
       };
       await this.db.collection("users").doc(this.user.uid).set(payload, { merge: true });
@@ -1254,6 +1472,9 @@ const FriendService = {
       try { this.unsubOutgoingInvite(); } catch (e) {}
       this.unsubOutgoingInvite = null;
     }
+    if (typeof FriendChatApp !== "undefined") {
+      FriendChatApp.stopAllFriendWatchers();
+    }
   },
 
   resetState() {
@@ -1268,10 +1489,16 @@ const FriendService = {
     this.stopListeners();
     if (!user || !this.isAvailable()) {
       this.resetState();
+      if (typeof FriendChatApp !== "undefined") {
+        FriendChatApp.onAuthChanged(null);
+      }
       this.renderAll();
       return;
     }
 
+    if (typeof FriendChatApp !== "undefined") {
+      FriendChatApp.onAuthChanged(user);
+    }
     this.startFriendsListener(user.uid);
     this.startRequestsListener(user.uid);
     this.startIncomingInvitesListener(user.uid);
@@ -1299,6 +1526,9 @@ const FriendService = {
           }
 
           await Promise.all(uids.map(fid => this.fetchFriendProfile(fid)));
+          if (typeof FriendChatApp !== "undefined") {
+            FriendChatApp.syncFriendWatchers(uids);
+          }
           this.renderFriendList();
         }, () => {
           // 購読エラー時は既存表示を維持
@@ -1334,6 +1564,8 @@ const FriendService = {
           avatar: ProfileApp.DEFAULT_PEER_AVATAR,
           progress: { completedUnits: [], completedQuestions: [] },
           records: { levels: CloudSync.normalizeRecordLevels(null) },
+          isOnline: false,
+          lastSeen: 0,
           updatedAt: 0
         });
         return;
@@ -1359,6 +1591,8 @@ const FriendService = {
         records: {
           levels: CloudSync.normalizeRecordLevels(d.records && d.records.levels)
         },
+        isOnline: Boolean(d.isOnline),
+        lastSeen: Number(d.lastSeen) || 0,
         updatedAt: Number(d.updatedAt) || 0
       });
     } catch (e) {
@@ -1895,9 +2129,16 @@ const FriendService = {
       const prog = this.calcProgressSummary(f.progress);
       const rec = this.calcRecordsSummary(f.records);
       const isExpanded = this.expandedFriendUid === f.uid;
+      const presence = (typeof FriendChatApp !== "undefined" && typeof FriendChatApp.getPresenceInfo === "function")
+        ? FriendChatApp.getPresenceInfo(f.uid)
+        : { online: false, label: "オフライン", lastSeen: 0 };
+      const hasUnread = (typeof FriendChatApp !== "undefined" && typeof FriendChatApp.hasUnread === "function")
+        ? FriendChatApp.hasUnread(f.uid)
+        : false;
 
       const card = document.createElement("div");
       card.className = "friend-card" + (isExpanded ? " is-expanded" : "");
+      card.dataset.friendUid = f.uid;
 
       const top = document.createElement("div");
       top.className = "friend-card-top";
@@ -1905,16 +2146,39 @@ const FriendService = {
       const main = document.createElement("div");
       main.className = "friend-card-main";
 
+      const avWrap = document.createElement("div");
+      avWrap.className = "friend-avatar-wrap";
+
       const avEl = document.createElement("span");
       avEl.className = "avatar-circle avatar-peer";
       ProfileApp.renderAvatarElement(avEl, f.avatar);
+
+      const dotEl = document.createElement("span");
+      dotEl.className = "presence-dot " + (presence.online ? "is-online" : "is-offline");
+      dotEl.setAttribute("data-friend-presence-dot", "");
+      dotEl.setAttribute("title", presence.label);
+      dotEl.setAttribute("aria-hidden", "true");
+
+      avWrap.appendChild(avEl);
+      avWrap.appendChild(dotEl);
 
       const textWrap = document.createElement("div");
       textWrap.className = "friend-card-text";
 
       const nameRow = document.createElement("div");
-      nameRow.className = "friend-name";
-      nameRow.textContent = f.name;
+      nameRow.className = "friend-name-row";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "friend-name";
+      nameEl.textContent = f.name;
+
+      const statusEl = document.createElement("span");
+      statusEl.className = "friend-presence-label " + (presence.online ? "is-online" : "is-offline");
+      statusEl.setAttribute("data-friend-presence-label", "");
+      statusEl.textContent = presence.label;
+
+      nameRow.appendChild(nameEl);
+      nameRow.appendChild(statusEl);
 
       const bioEl = document.createElement("div");
       bioEl.className = "friend-bio" + (f.bio ? "" : " is-empty");
@@ -1930,7 +2194,7 @@ const FriendService = {
       textWrap.appendChild(bioEl);
       textWrap.appendChild(statsRow);
 
-      main.appendChild(avEl);
+      main.appendChild(avWrap);
       main.appendChild(textWrap);
 
       const actions = document.createElement("div");
@@ -1941,6 +2205,25 @@ const FriendService = {
       inviteBtn.className = "btn btn-primary btn-sm";
       inviteBtn.textContent = "対戦に招待";
       inviteBtn.addEventListener("click", () => this.sendMatchInvite(f));
+
+      const chatBtn = document.createElement("button");
+      chatBtn.type = "button";
+      chatBtn.className = "btn btn-sm friend-chat-btn";
+      const chatLabel = document.createElement("span");
+      chatLabel.textContent = "チャット";
+      const unreadBadge = document.createElement("span");
+      unreadBadge.className = "friend-unread-badge";
+      unreadBadge.setAttribute("data-friend-unread-badge", "");
+      unreadBadge.setAttribute("aria-label", "未読メッセージあり");
+      unreadBadge.textContent = "NEW";
+      unreadBadge.style.display = hasUnread ? "inline-flex" : "none";
+      chatBtn.appendChild(chatLabel);
+      chatBtn.appendChild(unreadBadge);
+      chatBtn.addEventListener("click", () => {
+        if (typeof FriendChatApp !== "undefined") {
+          FriendChatApp.openChat(f);
+        }
+      });
 
       const detailBtn = document.createElement("button");
       detailBtn.type = "button";
@@ -1958,6 +2241,7 @@ const FriendService = {
       delBtn.addEventListener("click", () => this.removeFriend(f.uid, f.name));
 
       actions.appendChild(inviteBtn);
+      actions.appendChild(chatBtn);
       actions.appendChild(detailBtn);
       actions.appendChild(delBtn);
 

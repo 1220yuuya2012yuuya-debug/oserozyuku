@@ -33,6 +33,13 @@
     </button>
   </div>
   <div class="header-right">
+    <button type="button" class="notif-bell-btn" id="btn-notifications" aria-label="通知センターを開く" title="通知センター" aria-expanded="false" aria-controls="notif-modal">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="notif-badge" id="notif-badge" style="display:none;" aria-label="未読通知件数"></span>
+    </button>
     <button type="button" class="header-profile-btn" id="btn-header-profile" aria-label="マイページを開く" title="マイページ">
       <span class="avatar-circle avatar-header" id="header-profile-avatar" aria-hidden="true"></span>
     </button>
@@ -93,6 +100,24 @@
         </button>
       </div>
     </div>
+    <button type="button" class="drawer-item" data-drawer-tab="lab">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 3h6"></path>
+        <path d="M10 3v6.5L5.2 18.4A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-2.6L14 9.5V3"></path>
+        <line x1="8" y1="15" x2="16" y2="15"></line>
+      </svg>
+      <span>検討室（棋譜・自由盤）</span>
+    </button>
+    <button type="button" class="drawer-item" data-drawer-tab="friends">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      <span>フレンド</span>
+      <span class="drawer-friend-badge" id="drawer-friend-badge" aria-label="未読チャット・申請あり" style="display:none;"></span>
+    </button>
 
     <hr class="drawer-divider">
 
@@ -125,6 +150,21 @@
         <line x1="12" y1="17" x2="12.01" y2="17"></line>
       </svg>
       <span>ヘルプ</span>
+    </button>
+    <button type="button" class="drawer-item" data-open-whats-new>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+      </svg>
+      <span>更新履歴（What's New）</span>
+    </button>
+    <button type="button" class="drawer-item" data-open-feedback>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>要望・バグ報告を送る</span>
     </button>
 
     <hr class="drawer-divider" id="drawer-pwa-divider">
@@ -533,6 +573,18 @@
         <div class="online-box">
           <div class="online-box-title">部屋を作る（黒番・先手）</div>
           <p class="online-box-desc">パーティコードを発行して友達に伝えます。</p>
+          <div class="online-rule-picker">
+            <label for="online-rule-select" class="rule-select-label">対戦ルール：</label>
+            <select id="online-rule-select" class="ctrl-select ctrl-select-sm rule-select" title="オンライン対戦のルールを選択">
+              <option value="standard" selected>通常ルール</option>
+              <option value="reverse">逆転オセロ（少ない方が勝ち）</option>
+              <option value="four_corners">4隅スタート</option>
+              <option value="handicap_black">黒ハンデ（黒に2隅）</option>
+              <option value="handicap_white">白ハンデ（白に2隅）</option>
+              <option value="parallel">平行スタート</option>
+            </select>
+          </div>
+          <p class="rule-desc-text" id="online-rule-desc">標準の中央4石から開始し、終局時に石が多い方が勝ちです。</p>
           <button type="button" class="btn btn-primary" id="btn-online-create">部屋を作る</button>
         </div>
         <div class="online-box">
@@ -565,8 +617,12 @@
           <span class="online-meta-pill" id="online-my-color-badge">あなた：黒（先手）</span>
           <span class="online-turn-pill" id="online-turn-badge">あなたの手番</span>
         </div>
-        <button type="button" class="btn btn-danger btn-sm" id="btn-online-leave">部屋を抜ける</button>
+        <div class="online-connected-actions">
+          <button type="button" class="btn btn-sm online-stamp-btn" id="btn-online-stamp" aria-label="スタンプを送る" title="スタンプ" aria-expanded="false" aria-controls="online-stamp-picker">😊 スタンプ</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-online-leave">部屋を抜ける</button>
+        </div>
       </div>
+      <div class="stamp-picker-panel online-stamp-picker" id="online-stamp-picker" role="region" aria-label="オンライン対局スタンプ選択" aria-hidden="true"></div>
 
       </div>
 
@@ -577,6 +633,10 @@
     <div class="two-col" id="play-main-grid">
       <!-- 盤面カラム（通常時は左、オンライン時は中央） -->
       <div class="play-board-col" id="play-board-col">
+        <div class="online-stamp-popup-host" id="online-stamp-popup-host" aria-live="polite" aria-atomic="true"></div>
+        <div class="play-rule-badge-bar" id="play-rule-badge-bar" style="display:none;" aria-live="polite">
+          <span class="play-rule-badge" id="play-rule-badge"></span>
+        </div>
         <div class="board-wrap">
           <div class="board-grid-outer">
             <div class="col-labels" id="play-col-labels"></div>
@@ -619,6 +679,7 @@
             <div class="online-peer-name-row">
               <span class="online-peer-tag">対戦相手</span>
               <strong class="online-peer-name" id="online-peer-name">相手</strong>
+              <span class="profile-title-badge online-peer-title" id="online-peer-title" style="display:none;"></span>
             </div>
             <div class="online-peer-bio" id="online-peer-bio" style="display:none;"></div>
           </div>
@@ -661,6 +722,12 @@
 
         <div class="status-box" id="play-status">あなた（黒）の番です。盤面の合法手をクリックしてください。</div>
 
+        <div class="play-kifu-actions" id="play-kifu-actions" style="display:none;">
+          <button type="button" class="btn btn-sm" id="btn-play-copy-kifu">この棋譜をコピー</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-play-open-lab">検討室で再生</button>
+          <span class="online-copy-msg" id="play-kifu-copy-msg" aria-live="polite"></span>
+        </div>
+
         <div class="card" id="play-cpu-settings-card" style="margin-top:12px;">
           <div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;color:var(--text-sub);">対局設定・操作</div>
           <div class="step3-cpu-card" id="step3-cpu-card" style="display:none;">
@@ -669,6 +736,20 @@
               <strong class="step3-cpu-name" id="step3-cpu-name">球児</strong>
             </div>
             <p class="step3-cpu-desc" id="step3-cpu-desc"></p>
+          </div>
+          <div class="play-rule-picker" id="play-rule-picker">
+            <div class="rule-select-row">
+              <label for="play-rule-select" class="rule-select-label">対戦ルール：</label>
+              <select id="play-rule-select" class="ctrl-select rule-select" title="対戦ルールを選択">
+                <option value="standard" selected>通常ルール</option>
+                <option value="reverse">逆転オセロ（少ない方が勝ち）</option>
+                <option value="four_corners">4隅スタート</option>
+                <option value="handicap_black">黒ハンデ（黒に2隅）</option>
+                <option value="handicap_white">白ハンデ（白に2隅）</option>
+                <option value="parallel">平行スタート</option>
+              </select>
+            </div>
+            <p class="rule-desc-text" id="play-rule-desc">標準の中央4石から開始し、終局時に石が多い方が勝ちです。</p>
           </div>
           <div class="control-row">
             <select id="cpu-level" class="ctrl-select" title="CPUの強さ">
@@ -806,7 +887,13 @@
         <div class="profile-hero-main">
           <span class="avatar-circle avatar-lg" id="profile-preview-avatar" aria-hidden="true"></span>
           <div class="profile-preview-text">
-            <div class="profile-preview-name" id="profile-preview-name">あなた</div>
+            <div class="profile-preview-name-row">
+              <div class="profile-preview-name" id="profile-preview-name">あなた</div>
+              <span class="profile-title-badge" id="profile-preview-title" style="display:none;"></span>
+            </div>
+            <div class="profile-meta-badges">
+              <span class="profile-streak-badge" id="profile-streak-badge">🔥 連続ログイン 1日</span>
+            </div>
             <div class="profile-preview-bio is-empty" id="profile-preview-bio">ひとことコメント未設定</div>
           </div>
         </div>
@@ -947,38 +1034,14 @@
       </details>
     </div>
 
-    <!-- 0-B. フレンド機能（登録・申請・一覧・戦績閲覧・直接招待） -->
-    <div class="panel records-section friend-panel" id="friend-section-panel">
+    <!-- 0-B. フレンド機能への案内（専用ページへ移動） -->
+    <div class="panel records-section friend-panel">
       <div class="panel-title">
         <span>フレンド</span>
-        <span class="version-badge" id="friend-count-badge">未ログイン</span>
       </div>
-
-      <div class="status-box warn" id="friend-unavailable-note" style="display:none;">
-        ログイン（オンライン環境）で利用できます。上の「アカウント・クラウド同期」からログインしてください。
-      </div>
-
-      <div id="friend-section-body" style="display:none;">
-        <!-- フレンドコード検索・申請 -->
-        <div class="friend-add-bar">
-          <input type="text" id="friend-code-input" class="player-name-input friend-code-input" maxlength="8" placeholder="8桁のフレンドコード" autocomplete="off" aria-label="フレンドコードを入力">
-          <button type="button" class="btn btn-primary" id="btn-friend-send">申請を送る</button>
-        </div>
-
-        <div class="status-box" id="friend-message" style="display:none;margin-bottom:10px;"></div>
-
-        <!-- 届いた申請一覧 -->
-        <div class="friend-requests-wrap" id="friend-requests-wrap" style="display:none;">
-          <div class="friend-subhead">
-            <span>届いた申請</span>
-            <span class="version-badge" id="friend-requests-count">0件</span>
-          </div>
-          <div class="friend-requests-list" id="friend-requests-list"></div>
-        </div>
-
-        <!-- フレンド一覧 -->
-        <div class="friend-list" id="friend-list"></div>
-        <div class="status-box" id="friend-list-empty" style="display:none;">まだフレンドがいません。フレンドコードを入力して申請を送ってみましょう。</div>
+      <p class="settings-desc">フレンド管理・チャット・対戦招待はメニューの「フレンド」から開けます。</p>
+      <div class="control-row" style="margin-bottom:0;">
+        <button type="button" class="btn btn-primary" id="btn-records-open-friends">フレンドを開く</button>
       </div>
     </div>
 
@@ -1039,6 +1102,78 @@
 
       <div class="records-cpu-list" id="records-cpu-list"></div>
       <p class="sub-note" style="margin-top:10px;">※「対戦」で終局した対局がCPUレベル別に自動記録されます。初期化は「設定」画面の学習進捗リセットから行えます。</p>
+    </div>
+
+    <!-- 3. 盤面＆石の着せ替えスキン -->
+    <div class="panel records-section" id="skin-selector-panel">
+      <div class="panel-title">
+        <span>盤面＆石の着せ替えスキン</span>
+        <span class="version-badge" id="skin-current-badge">使用中：クラシック緑</span>
+      </div>
+      <p class="settings-desc">画面テーマとは独立して、授業・問題・対戦・検討室のすべてのオセロ盤の見た目を切り替えられます。実績を解除すると新しいスキンが解放されます。</p>
+      <div class="skin-selector-grid" id="skin-selector-grid"></div>
+    </div>
+
+    <!-- 4. 実績・バッジ＆称号 -->
+    <div class="panel records-section" id="achievements-panel">
+      <div class="panel-title">
+        <span>実績・バッジ＆称号</span>
+        <span class="version-badge" id="achievements-count-badge">0 / 13</span>
+      </div>
+      <div class="ach-equipped-bar">
+        <div class="ach-equipped-info">
+          <span class="ach-equipped-caption">装備中の称号：</span>
+          <strong class="ach-equipped-value" id="achievements-equipped-label">称号なし</strong>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-unequip-title" disabled>称号なしにする</button>
+      </div>
+      <div class="achievements-grid" id="achievements-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== MENU 2-B: フレンド（#tab-friends） ==================== -->
+  <section id="tab-friends" class="tab-panel" aria-label="フレンド">
+    <div class="settings-header subpage-header">
+      <div class="subpage-header-text">
+        <h2 class="settings-title">フレンド</h2>
+        <p class="settings-lead">フレンドの追加・申請の承認・リアルタイムチャット・対戦招待を行えます。</p>
+      </div>
+      <button type="button" class="subpage-close-btn" data-subpage-close aria-label="閉じて前の画面に戻る" title="閉じる">×</button>
+    </div>
+
+    <!-- フレンド機能（登録・申請・一覧・戦績閲覧・直接招待） -->
+    <div class="panel records-section friend-panel" id="friend-section-panel">
+      <div class="panel-title">
+        <span>フレンド</span>
+        <span class="version-badge" id="friend-count-badge">未ログイン</span>
+      </div>
+
+      <div class="status-box warn" id="friend-unavailable-note" style="display:none;">
+        ログイン（オンライン環境）で利用できます。マイページの「アカウント・クラウド同期」からログインしてください。
+      </div>
+
+      <div id="friend-section-body" style="display:none;">
+        <!-- フレンドコード検索・申請 -->
+        <div class="friend-add-bar">
+          <input type="text" id="friend-code-input" class="player-name-input friend-code-input" maxlength="8" placeholder="8桁のフレンドコード" autocomplete="off" aria-label="フレンドコードを入力">
+          <button type="button" class="btn btn-primary" id="btn-friend-send">申請を送る</button>
+        </div>
+
+        <div class="status-box" id="friend-message" style="display:none;margin-bottom:10px;"></div>
+
+        <!-- 届いた申請一覧 -->
+        <div class="friend-requests-wrap" id="friend-requests-wrap" style="display:none;">
+          <div class="friend-subhead">
+            <span>届いた申請</span>
+            <span class="version-badge" id="friend-requests-count">0件</span>
+          </div>
+          <div class="friend-requests-list" id="friend-requests-list"></div>
+        </div>
+
+        <!-- フレンド一覧 -->
+        <div class="friend-list" id="friend-list"></div>
+        <div class="status-box" id="friend-list-empty" style="display:none;">まだフレンドがいません。フレンドコードを入力して申請を送ってみましょう。</div>
+      </div>
     </div>
   </section>
 
@@ -1126,6 +1261,37 @@
           <button type="button" class="btn btn-sm" id="btn-test-correct">正解音</button>
           <button type="button" class="btn btn-sm" id="btn-test-wrong">不正解音</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 2-B. 表示・アクセシビリティ設定 -->
+    <div class="panel settings-section" style="margin-bottom:16px;">
+      <div class="panel-title">
+        <span>表示・アクセシビリティ</span>
+        <span class="version-badge" id="settings-fontsize-badge">標準</span>
+      </div>
+      <p class="settings-desc">授業の会話やメニュー・問題文の文字サイズや、画面の動きを調整できます。</p>
+
+      <div class="card">
+        <div class="profile-field-head" style="margin-bottom:8px;">
+          <span class="profile-field-label">文字サイズ</span>
+        </div>
+        <div class="font-size-selector" role="radiogroup" aria-label="文字サイズ選択">
+          <button type="button" class="pill-btn font-size-btn" data-font-size-choice="sm" aria-pressed="false">小</button>
+          <button type="button" class="pill-btn font-size-btn active" data-font-size-choice="md" aria-pressed="true">標準</button>
+          <button type="button" class="pill-btn font-size-btn" data-font-size-choice="lg" aria-pressed="false">大</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="toggle-item">
+          <span>アニメーションOFF（省エネ・酔い防止）</span>
+          <input type="checkbox" id="opt-reduce-motion">
+        </label>
+      </div>
+
+      <div class="control-row" style="margin-top:10px;margin-bottom:0;">
+        <button type="button" class="btn btn-sm" data-open-whats-new>更新履歴（What's New）を見る</button>
       </div>
     </div>
 
@@ -1267,6 +1433,8 @@
         <button type="button" class="btn btn-primary" id="btn-help-replay-full">プロローグから最初から見る</button>
         <button type="button" class="btn" id="btn-help-replay-tour">使い方ポップアップだけ見る</button>
         <button type="button" class="btn" id="btn-help-pwa-guide">ホーム画面に追加（アプリ化）の方法を見る</button>
+        <button type="button" class="btn" data-open-whats-new>更新履歴（What's New）を見る</button>
+        <button type="button" class="btn" data-open-feedback>要望・バグ報告を送る</button>
       </div>
     </div>
 
@@ -1317,6 +1485,288 @@
             授業・問題・次の一手ドリル・CPU対戦・用語集などの基本機能はすべてオフライン（<code>file://</code> 直開き含む）で動作します。クラウド同期・フレンド機能・友達とのオンライン対戦のみインターネット接続が必要です。
           </div>
         </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. 検討室（棋譜再生・自由検討盤）の使い方は？</summary>
+          <div class="help-faq-body">
+            左上のメニューから開ける<strong>検討室</strong>には2つのモードがあります。<strong>棋譜再生・保存</strong>では終局後に自動保存された対局を1手ずつ再生したり、<code>f5d6c3...</code> 形式の棋譜をコピー・読み込みできます。<strong>自由検討盤</strong>では自由に石を置いて最善手（Book／簡易AI）を調べたり、そのままの局面からCPUと対戦を始められます。
+            <div class="control-row" style="margin-top:10px;margin-bottom:0;">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-help-lab-guide">検討室のガイドをもう一度見る</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. 実績・称号や盤面スキンの使い方は？</summary>
+          <div class="help-faq-body">
+            学習や対局を進めると自動で<strong>実績（トロフィー）</strong>が解除され、対応する<strong>称号</strong>を獲得できます。マイページの実績一覧から好きな称号を装備すると、プロフィールやオンライン対戦の相手画面に表示されます。また、解除した実績の数に応じて木目調やサイバーネオンなどの<strong>盤面＆石スキン</strong>も解放され、いつでも着せ替えできます。
+            <div class="control-row" style="margin-top:10px;margin-bottom:0;">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-help-achievements-guide">実績・スキンのガイドをもう一度見る</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. フレンドのオンライン表示やチャット機能の使い方は？</summary>
+          <div class="help-faq-body">
+            ログイン中にマイページの<strong>フレンド一覧</strong>を開くと、現在アプリを開いている相手にはアバター右下に<strong>緑のオンラインマーク</strong>が表示されます（オフラインの相手は最終オンライン時刻を表示）。各フレンドの<strong>「チャット」</strong>ボタンを押すとリアルタイムでメッセージを送受信でき、新着メッセージがあるときは赤い未読バッジでお知らせします。対戦の約束や感想戦に活用してみてください。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. カスタムルール対戦（逆転オセロ・ハンデ戦など）とは？</summary>
+          <div class="help-faq-body">
+            通常のオセロとは異なる初期配置や勝敗条件で遊べる変則モードです。<strong>フリー対戦（CPU戦）</strong>の「対局設定・操作」エリア、および<strong>友達と対戦（オンライン）</strong>の「部屋を作る」側で好きなルールを選べます（オンラインではホストが選んだルールが相手にも自動同期されます）。
+            <ul class="slide-list">
+              <li><strong>通常ルール：</strong>標準の中央4石から開始し、終局時に石が多い方が勝ち。</li>
+              <li><strong>逆転オセロ：</strong>標準の中央4石から開始し、<strong>終局時に石が少ない方が勝ち</strong>（0対Nなら0石の勝ち）。CPUも石を減らす方向で考えて打ちます。</li>
+              <li><strong>4隅スタート：</strong>中央4石に加え、最初から4隅（a1・h8に黒、a8・h1に白）が置かれた状態で開始。</li>
+              <li><strong>黒ハンデ（黒に2隅）：</strong>中央4石に加え、a1・h8に黒石を配置して開始（黒番有利）。</li>
+              <li><strong>白ハンデ（白に2隅）：</strong>中央4石に加え、a8・h1に白石を配置して開始（白番有利）。</li>
+              <li><strong>平行スタート：</strong>中央4石が斜めではなく、d4・e4に黒、d5・e5に白の平行配置で開始。</li>
+            </ul>
+            ※通常ルール以外の対局中は盤面上部にルールバッジが表示され、Book（定石データ）参照は自動でスキップされます。なお、STEP 3練習試合は常に通常ルール固定です。
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: 検討室（#tab-lab：棋譜再生・自由検討盤） ==================== -->
+  <section id="tab-lab" class="tab-panel" aria-label="検討室">
+    <div class="settings-header subpage-header">
+      <div class="subpage-header-text">
+        <h2 class="settings-title">検討室（棋譜・自由盤）</h2>
+        <p class="settings-lead">対局棋譜の再生・コピーや、自由な局面作成・最善手チェック・途中局面からのCPU対戦ができます。</p>
+      </div>
+      <button type="button" class="subpage-close-btn" data-subpage-close aria-label="閉じて前の画面に戻る" title="閉じる">×</button>
+    </div>
+
+    <div class="play-mode-bar" role="tablist" aria-label="検討室モード切替">
+      <button type="button" class="pill-btn active" id="btn-lab-mode-kifu" role="tab" aria-selected="true">モードA：棋譜再生・保存</button>
+      <button type="button" class="pill-btn" id="btn-lab-mode-editor" role="tab" aria-selected="false">モードB：自由検討盤（局面エディタ）</button>
+    </div>
+
+    <!-- モードA：棋譜再生・保存（棋譜ビューア） -->
+    <div id="lab-view-kifu">
+      <div class="two-col">
+        <!-- 左：盤面＋再生バー＋スライダー -->
+        <div>
+          <div class="board-wrap">
+            <div class="board-grid-outer">
+              <div class="col-labels" id="lab-kifu-col-labels"></div>
+              <div class="row-labels" id="lab-kifu-row-labels"></div>
+              <div class="board" id="lab-kifu-board"></div>
+            </div>
+          </div>
+
+          <div class="kifu-playback-card">
+            <div class="kifu-playback-bar">
+              <button type="button" class="btn btn-sm" id="btn-kifu-first" aria-label="最初へ" disabled>|◀ 最初</button>
+              <button type="button" class="btn btn-sm" id="btn-kifu-prev" aria-label="1手戻る" disabled>◀ 1手戻る</button>
+              <button type="button" class="btn btn-sm" id="btn-kifu-autoplay" aria-label="自動再生" disabled>▶ 自動再生</button>
+              <button type="button" class="btn btn-sm" id="btn-kifu-next" aria-label="1手進む" disabled>1手進む ▶</button>
+              <button type="button" class="btn btn-sm" id="btn-kifu-last" aria-label="最後へ" disabled>最後 ▶|</button>
+            </div>
+            <div class="kifu-slider-row">
+              <input type="range" id="kifu-step-slider" class="kifu-slider" min="0" max="0" step="1" value="0" aria-label="棋譜の手数スライダー" disabled>
+              <span class="kifu-step-label" id="kifu-step-label">0 / 0 手</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右：局面情報・テキスト入出力・保存済み履歴 -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>局面ステータス</span>
+            <span id="kifu-turn-label" style="font-size:0.85rem;color:var(--text-main);">黒番</span>
+          </div>
+
+          <div class="hud-grid">
+            <div class="player-box" id="kifu-box-black">
+              <div class="player-info">
+                <span class="mini-disc black" aria-hidden="true"></span>
+                <div class="player-text-wrap">
+                  <div class="player-name-label">黒（先手）</div>
+                </div>
+              </div>
+              <div class="score-num" id="kifu-score-black">2</div>
+            </div>
+            <div class="player-box" id="kifu-box-white">
+              <div class="player-info">
+                <span class="mini-disc white" aria-hidden="true"></span>
+                <div class="player-text-wrap">
+                  <div class="player-name-label">白（後手）</div>
+                </div>
+              </div>
+              <div class="score-num" id="kifu-score-white">2</div>
+            </div>
+          </div>
+
+          <div class="info-strip book-miss" id="kifu-book-box">
+            <span>📖 Book照合</span>
+            <strong id="kifu-book-text">Book未読込</strong>
+          </div>
+
+          <div class="info-strip">
+            <span>着手可能数（打てる場所）</span>
+            <span>黒: <strong class="mobility-val" id="kifu-mob-black">4</strong> ／ 白: <strong class="mobility-val" id="kifu-mob-white">4</strong></span>
+          </div>
+
+          <div class="status-box" id="kifu-status">保存済み棋譜を選ぶか、棋譜文字列（例：f5d6c3...）を貼り付けて読み込んでください。</div>
+
+          <div class="control-row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary" id="btn-kifu-to-editor">この局面を自由検討盤で開く</button>
+          </div>
+
+          <div id="lab-kifu-io-area">
+            <div class="card">
+              <div class="lab-card-head">
+                <span class="lab-card-title">棋譜テキスト読み込み・コピー（f5d6c3...形式）</span>
+              </div>
+              <textarea id="kifu-text-input" class="kifu-textarea" rows="3" placeholder="例: f5d6c3d3c4f4f6f3e6e7d7g6..." aria-label="棋譜文字列入力"></textarea>
+              <div class="control-row" style="margin-top:8px;margin-bottom:0;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-kifu-load">棋譜を読み込む</button>
+                <button type="button" class="btn btn-sm" id="btn-kifu-copy">現在の棋譜をコピー</button>
+              </div>
+              <div class="status-box" id="kifu-input-msg" style="display:none;margin-top:8px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="lab-card-head">
+                <span class="lab-card-title">保存済み棋譜一覧（自動保存）</span>
+                <span class="version-badge" id="kifu-history-count">0 / 30 件</span>
+              </div>
+              <div class="kifu-history-list" id="kifu-history-list"></div>
+              <div class="status-box" id="kifu-history-empty" style="display:none;">まだ保存された棋譜がありません。対戦タブで終局すると自動で保存されます。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- モードB：自由検討盤（局面エディタ） -->
+    <div id="lab-view-editor" style="display:none;">
+      <div class="two-col">
+        <!-- 左：編集・検討盤面 -->
+        <div>
+          <div class="board-wrap">
+            <div class="board-grid-outer">
+              <div class="col-labels" id="lab-editor-col-labels"></div>
+              <div class="row-labels" id="lab-editor-row-labels"></div>
+              <div class="board" id="lab-editor-board"></div>
+            </div>
+          </div>
+          <div class="legend">
+            <span><span class="legend-dot" style="background:#0ea5e9;border:1px solid #fde047"></span>候補1位</span>
+            <span><span class="legend-dot" style="background:#22c55e"></span>候補2位</span>
+            <span><span class="legend-dot" style="background:#f59e0b"></span>候補3位</span>
+          </div>
+        </div>
+
+        <!-- 右：編集パレット・検討操作・最善手分析・CPU対戦 -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>自由検討盤</span>
+            <span id="editor-turn-label" style="font-size:0.85rem;color:var(--text-main);">黒番</span>
+          </div>
+
+          <div class="hud-grid">
+            <div class="player-box" id="editor-box-black">
+              <div class="player-info">
+                <span class="mini-disc black" aria-hidden="true"></span>
+                <div class="player-text-wrap">
+                  <div class="player-name-label">黒</div>
+                </div>
+              </div>
+              <div class="score-num" id="editor-score-black">2</div>
+            </div>
+            <div class="player-box" id="editor-box-white">
+              <div class="player-info">
+                <span class="mini-disc white" aria-hidden="true"></span>
+                <div class="player-text-wrap">
+                  <div class="player-name-label">白</div>
+                </div>
+              </div>
+              <div class="score-num" id="editor-score-white">2</div>
+            </div>
+          </div>
+
+          <div class="info-strip">
+            <span>着手可能数（打てる場所）</span>
+            <span>黒: <strong class="mobility-val" id="editor-mob-black">4</strong> ／ 白: <strong class="mobility-val" id="editor-mob-white">4</strong></span>
+          </div>
+
+          <div class="lab-submode-bar" role="tablist" aria-label="編集と検討の切替">
+            <button type="button" class="pill-btn active" id="btn-editor-sub-edit" role="tab" aria-selected="true">石を置く（編集モード）</button>
+            <button type="button" class="pill-btn" id="btn-editor-sub-try" role="tab" aria-selected="false">打って試す（検討モード）</button>
+          </div>
+
+          <!-- 編集モード用パレット -->
+          <div class="card" id="editor-edit-controls">
+            <div class="lab-card-head">
+              <span class="lab-card-title">配置ツールパレット</span>
+            </div>
+            <div class="editor-tool-palette" role="group" aria-label="配置する石の種類">
+              <button type="button" class="editor-tool-btn active" data-editor-tool="1" aria-pressed="true">
+                <span class="mini-disc black" aria-hidden="true"></span>
+                <span>黒石を置く</span>
+              </button>
+              <button type="button" class="editor-tool-btn" data-editor-tool="2" aria-pressed="false">
+                <span class="mini-disc white" aria-hidden="true"></span>
+                <span>白石を置く</span>
+              </button>
+              <button type="button" class="editor-tool-btn" data-editor-tool="0" aria-pressed="false">
+                <span class="editor-eraser-icon" aria-hidden="true">✕</span>
+                <span>空きマス（消す）</span>
+              </button>
+            </div>
+
+            <div class="lab-turn-row">
+              <span class="lab-turn-label">手番切替：</span>
+              <button type="button" class="btn btn-sm active" id="btn-editor-turn-black">黒番</button>
+              <button type="button" class="btn btn-sm" id="btn-editor-turn-white">白番</button>
+            </div>
+
+            <div class="control-row" style="margin-bottom:0;">
+              <button type="button" class="btn btn-sm" id="btn-editor-initial">初期配置</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-editor-clear">盤面クリア</button>
+            </div>
+          </div>
+
+          <!-- 検討モード用操作 -->
+          <div class="card" id="editor-try-controls" style="display:none;">
+            <div class="lab-card-head">
+              <span class="lab-card-title">手順の検討</span>
+              <span class="version-badge" id="editor-try-step-badge">+0 手</span>
+            </div>
+            <div class="control-row" style="margin-bottom:0;">
+              <button type="button" class="btn btn-sm" id="btn-editor-undo" disabled>← 1手戻る</button>
+              <button type="button" class="btn btn-sm" id="btn-editor-reset-try" disabled>編集局面に戻す</button>
+            </div>
+          </div>
+
+          <div class="status-box" id="lab-editor-status">編集モード：ツールを選んで盤面をタップすると自由に石を配置できます。</div>
+
+          <!-- 最善手チェック＆CPU対戦 -->
+          <div class="card" id="lab-editor-ai-card" style="margin-top:12px;">
+            <div class="lab-card-head">
+              <span class="lab-card-title">AI＆Book分析・実戦連携</span>
+            </div>
+            <div class="control-row" style="margin-bottom:0;">
+              <button type="button" class="btn btn-primary" id="btn-editor-analyze">この局面の最善手を調べる</button>
+              <button type="button" class="btn" id="btn-editor-play-cpu">この局面からCPUと対戦する</button>
+            </div>
+          </div>
+
+          <div class="card lab-analysis-card" id="editor-analysis-box" style="display:none;">
+            <div class="lab-card-head">
+              <span class="lab-card-title">上位候補手（最大3手）</span>
+              <span class="version-badge" id="editor-analysis-source">内蔵簡易AI</span>
+            </div>
+            <div class="lab-analysis-list" id="editor-analysis-list"></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1471,6 +1921,47 @@
   </div>
 </div>
 
+<!-- フレンドチャットモーダル -->
+<div class="friend-chat-modal-overlay" id="friend-chat-modal" role="dialog" aria-modal="true" aria-labelledby="friend-chat-name" aria-hidden="true">
+  <div class="friend-chat-dialog">
+    <div class="friend-chat-head" id="friend-chat-head">
+      <div class="friend-chat-peer">
+        <div class="friend-avatar-wrap">
+          <span class="avatar-circle avatar-peer" id="friend-chat-avatar" aria-hidden="true"></span>
+          <span class="presence-dot is-offline" id="friend-chat-presence-dot" aria-hidden="true"></span>
+        </div>
+        <div class="friend-chat-peer-info">
+          <div class="friend-chat-name" id="friend-chat-name">フレンド</div>
+          <div class="friend-chat-status is-offline" id="friend-chat-status">オフライン</div>
+        </div>
+      </div>
+      <button type="button" class="pwa-modal-close-btn" id="btn-friend-chat-close" aria-label="チャットを閉じる">×</button>
+    </div>
+
+    <div class="friend-chat-messages" id="friend-chat-messages" aria-live="polite">
+      <div class="friend-chat-empty">メッセージを読み込んでいます…</div>
+    </div>
+
+    <div class="friend-chat-foot">
+      <div class="friend-chat-typing" id="friend-chat-typing" aria-live="polite" style="display:none;">
+        <span id="friend-chat-typing-text">相手が入力中</span>
+        <span class="typing-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+      </div>
+      <div class="player-name-error friend-chat-error" id="friend-chat-error" role="alert" style="display:none;"></div>
+      <div class="stamp-picker-panel" id="friend-chat-stamp-picker" role="region" aria-label="スタンプ選択" aria-hidden="true"></div>
+      <div class="friend-chat-input-row">
+        <button type="button" class="btn btn-sm stamp-toggle-btn" id="btn-friend-chat-stamp" aria-label="スタンプを開く" title="スタンプ" aria-expanded="false" aria-controls="friend-chat-stamp-picker">😊</button>
+        <input type="text" id="friend-chat-input" class="player-name-input friend-chat-input" maxlength="200" placeholder="メッセージを入力（最大200文字）" autocomplete="off" aria-label="フレンドへのメッセージ">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-friend-chat-send">送信</button>
+      </div>
+      <div class="friend-chat-meta-row">
+        <span class="friend-chat-char-count" id="friend-chat-char-count">残り 200文字</span>
+        <span class="friend-chat-hint">Enterで送信</span>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ステップ4：ちっちゃなポップアップツアー（コーチマーク） -->
 <div class="tutorial-tour-backdrop" id="tutorial-tour-backdrop" aria-hidden="true"></div>
 <div class="tutorial-spotlight" id="tutorial-spotlight" aria-hidden="true"></div>
@@ -1488,6 +1979,83 @@
   </div>
 </div>
 
+<!-- 通知センターモーダル -->
+<div class="pwa-modal-overlay" id="notif-modal" role="dialog" aria-modal="true" aria-labelledby="notif-modal-title" aria-hidden="true">
+  <div class="pwa-modal-dialog notif-modal-dialog">
+    <div class="pwa-modal-head">
+      <h2 class="pwa-modal-title" id="notif-modal-title">通知センター</h2>
+      <button type="button" class="pwa-modal-close-btn" id="btn-notif-close" aria-label="通知センターを閉じる">×</button>
+    </div>
+    <div class="notif-toolbar">
+      <button type="button" class="btn btn-sm" id="btn-notif-read-all">すべて既読にする</button>
+      <button type="button" class="btn btn-sm btn-danger" id="btn-notif-clear">履歴をクリア</button>
+    </div>
+    <div class="pwa-modal-body notif-modal-body">
+      <div class="notif-list" id="notif-list"></div>
+      <div class="status-box" id="notif-empty" style="display:none;">通知はまだありません。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 更新履歴（What's New）モーダル -->
+<div class="pwa-modal-overlay" id="whats-new-modal" role="dialog" aria-modal="true" aria-labelledby="whats-new-title" aria-hidden="true">
+  <div class="pwa-modal-dialog whats-new-dialog">
+    <div class="pwa-modal-head">
+      <div class="whats-new-head-left">
+        <span class="version-badge" id="whats-new-version-badge">v1.6</span>
+        <h2 class="pwa-modal-title" id="whats-new-title">アップデートのお知らせ</h2>
+      </div>
+      <button type="button" class="pwa-modal-close-btn" id="btn-whats-new-close" aria-label="閉じる">×</button>
+    </div>
+    <div class="pwa-modal-body">
+      <div class="whats-new-list" id="whats-new-list"></div>
+    </div>
+    <div class="pwa-modal-foot">
+      <button type="button" class="btn btn-primary" id="btn-whats-new-ok">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 要望・バグ報告フォームモーダル -->
+<div class="pwa-modal-overlay" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" aria-hidden="true">
+  <div class="pwa-modal-dialog feedback-modal-dialog">
+    <div class="pwa-modal-head">
+      <h2 class="pwa-modal-title" id="feedback-modal-title">要望・バグ報告を送る</h2>
+      <button type="button" class="pwa-modal-close-btn" id="btn-feedback-close" aria-label="閉じる">×</button>
+    </div>
+    <div class="pwa-modal-body">
+      <p class="pwa-modal-lead">不具合の報告や「こんな機能がほしい！」というご意見をお寄せください。</p>
+
+      <div class="status-box warn" id="feedback-login-note" style="display:none;">
+        ログインすると送信できます（マイページの「アカウント・クラウド同期」からログインしてください）。
+      </div>
+
+      <div class="feedback-field">
+        <div class="profile-field-label" style="margin-bottom:6px;">カテゴリ</div>
+        <div class="feedback-cat-pills" role="group" aria-label="カテゴリ選択">
+          <button type="button" class="pill-btn active" data-feedback-category="feature" aria-pressed="true">新機能の要望</button>
+          <button type="button" class="pill-btn" data-feedback-category="bug" aria-pressed="false">バグ報告</button>
+          <button type="button" class="pill-btn" data-feedback-category="other" aria-pressed="false">その他</button>
+        </div>
+      </div>
+
+      <div class="feedback-field">
+        <div class="profile-field-head">
+          <label for="feedback-message-input" class="profile-field-label">内容</label>
+          <span class="friend-chat-char-count" id="feedback-char-count">残り 500文字</span>
+        </div>
+        <textarea id="feedback-message-input" class="kifu-textarea feedback-textarea" rows="5" maxlength="500" placeholder="詳しい内容をご記入ください（最大500文字）" aria-label="要望・バグ報告の内容"></textarea>
+      </div>
+
+      <div class="status-box" id="feedback-status" style="display:none;"></div>
+    </div>
+    <div class="pwa-modal-foot feedback-modal-foot">
+      <button type="button" class="btn" id="btn-feedback-cancel">キャンセル</button>
+      <button type="button" class="btn btn-primary" id="btn-feedback-submit">送信する</button>
+    </div>
+  </div>
+</div>
+
 <script src="data-common.js"></script>
 <script src="data-block1.js"></script>
 <script src="data-block2.js"></script>
@@ -1501,10 +2069,15 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
+<script src="stamps.js"></script>
+<script src="friend-chat.js"></script>
 <script src="engine.js"></script>
 <script src="lesson-ui.js"></script>
 <script src="online.js"></script>
 <script src="tutorial.js"></script>
+<script src="kifu-lab.js"></script>
+<script src="achievements.js"></script>
+<script src="notifications-feedback.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
