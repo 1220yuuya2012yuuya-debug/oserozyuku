@@ -166,6 +166,12 @@
       </svg>
       <span>要望・バグ報告を送る</span>
     </button>
+    <button type="button" class="drawer-item" data-drawer-tab="admin" id="btn-drawer-admin" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      </svg>
+      <span>開発者メニュー</span>
+    </button>
 
     <hr class="drawer-divider" id="drawer-pwa-divider">
 
@@ -1770,6 +1776,183 @@
       </div>
     </div>
   </section>
+
+  <!-- ==================== ADMIN: 開発者ダッシュボード（#tab-admin） ==================== -->
+  <section id="tab-admin" class="tab-panel" aria-label="開発者ダッシュボード">
+    <div class="settings-header subpage-header admin-header">
+      <div class="subpage-header-text">
+        <h2 class="settings-title">開発者ダッシュボード</h2>
+        <p class="settings-lead">要望・バグ報告の管理、ユーザー状況、統計グラフ、全体お知らせ配信を行います。</p>
+      </div>
+      <div class="admin-header-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-refresh">更新</button>
+        <button type="button" class="subpage-close-btn" data-subpage-close aria-label="閉じて前の画面に戻る" title="閉じる">×</button>
+      </div>
+    </div>
+
+    <div class="status-box" id="admin-status-box" style="display:none;margin-bottom:12px;"></div>
+
+    <!-- A. サマリーカード（4枚・上部固定） -->
+    <div class="admin-summary-grid">
+      <div class="panel admin-summary-card">
+        <div class="admin-summary-label">現在のオンライン人数</div>
+        <div class="admin-summary-val is-online" id="admin-stat-online">0人</div>
+        <div class="admin-summary-sub" id="admin-stat-online-sub">直近24時間：0人</div>
+      </div>
+      <div class="panel admin-summary-card">
+        <div class="admin-summary-label">総アカウント数</div>
+        <div class="admin-summary-val" id="admin-stat-users">0件</div>
+        <div class="admin-summary-sub" id="admin-stat-users-sub">データなし</div>
+      </div>
+      <div class="panel admin-summary-card">
+        <div class="admin-summary-label">未対応の報告件数</div>
+        <div class="admin-summary-val is-warn" id="admin-stat-open-fb">0件</div>
+        <div class="admin-summary-sub" id="admin-stat-open-fb-sub">全報告：0件</div>
+      </div>
+      <div class="panel admin-summary-card">
+        <div class="admin-summary-label">平均学習進捗／累計実績</div>
+        <div class="admin-summary-val is-accent" id="admin-stat-progress">0%</div>
+        <div class="admin-summary-sub" id="admin-stat-progress-sub">平均 0.0単元 / 累計実績 0 / 対局 0</div>
+      </div>
+    </div>
+
+    <!-- サブタブ切替 -->
+    <div class="admin-subtab-bar" role="tablist" aria-label="開発者ダッシュボード切替">
+      <button type="button" class="pill-btn active" data-admin-subtab="feedback" role="tab" aria-selected="true">
+        <span>要望・バグ</span>
+        <span class="admin-tab-badge" id="admin-tab-fb-badge" style="display:none;"></span>
+      </button>
+      <button type="button" class="pill-btn" data-admin-subtab="users" role="tab" aria-selected="false">ユーザー状況</button>
+      <button type="button" class="pill-btn" data-admin-subtab="stats" role="tab" aria-selected="false">統計</button>
+      <button type="button" class="pill-btn" data-admin-subtab="announcements" role="tab" aria-selected="false">お知らせ配信</button>
+    </div>
+
+    <!-- B. サブタブ1：バグ報告・新機能要望 -->
+    <div id="admin-panel-feedback">
+      <div class="panel admin-toolbar-panel">
+        <div class="admin-filter-row">
+          <select id="admin-fb-filter-cat" class="ctrl-select ctrl-select-sm" aria-label="カテゴリ絞り込み">
+            <option value="all">カテゴリ：すべて</option>
+            <option value="bug">バグ報告</option>
+            <option value="feature">新機能要望</option>
+            <option value="other">その他</option>
+          </select>
+          <select id="admin-fb-filter-status" class="ctrl-select ctrl-select-sm" aria-label="ステータス絞り込み">
+            <option value="all">ステータス：すべて</option>
+            <option value="open">未対応</option>
+            <option value="in_progress">対応中</option>
+            <option value="done">完了</option>
+          </select>
+          <span class="version-badge" id="admin-fb-count">0 / 0件</span>
+          <div class="admin-export-btns">
+            <button type="button" class="btn btn-sm" id="btn-admin-export-json">JSONダウンロード</button>
+            <button type="button" class="btn btn-sm" id="btn-admin-export-csv">CSVダウンロード</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-fb-list" id="admin-fb-list"></div>
+      <div class="status-box" id="admin-fb-empty" style="display:none;">条件に一致する報告はありません。</div>
+    </div>
+
+    <!-- C. サブタブ2：ユーザー状況 -->
+    <div id="admin-panel-users" style="display:none;">
+      <div class="panel admin-toolbar-panel">
+        <div class="admin-filter-row">
+          <input type="search" id="admin-user-search" class="search-input" placeholder="名前・フレンドコード・UIDで検索" autocomplete="off" aria-label="ユーザー検索">
+          <span class="version-badge" id="admin-users-count">0 / 0人</span>
+        </div>
+      </div>
+
+      <div class="admin-users-list" id="admin-users-list"></div>
+      <div class="status-box" id="admin-users-empty" style="display:none;">該当するユーザーが見つかりませんでした。</div>
+    </div>
+
+    <!-- D. サブタブ3：アプリ統計（軽量バーグラフ） -->
+    <div id="admin-panel-stats" style="display:none;">
+      <div class="admin-stats-grid">
+        <div class="panel">
+          <div class="panel-title"><span>フィードバック：カテゴリ内訳</span></div>
+          <div class="admin-bar-list" id="admin-chart-fb-cat"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>フィードバック：対応状況内訳</span></div>
+          <div class="admin-bar-list" id="admin-chart-fb-status"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>アクティブ率の分布</span></div>
+          <div class="admin-bar-list" id="admin-chart-active"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>ブロック別クリア人数分布</span></div>
+          <div class="admin-bar-list" id="admin-chart-blocks"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>よく装備されている称号ランキング</span></div>
+          <div class="admin-bar-list" id="admin-chart-titles"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>よく選ばれている盤面スキンランキング</span></div>
+          <div class="admin-bar-list" id="admin-chart-skins"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- E. サブタブ4：全体お知らせ配信 -->
+    <div id="admin-panel-announcements" style="display:none;">
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="panel-title"><span>新しいお知らせを配信</span></div>
+        <div class="profile-field">
+          <div class="profile-field-head">
+            <label for="admin-ann-title" class="profile-field-label">タイトル</label>
+            <span class="player-name-meta" id="admin-ann-title-count">0 / 60文字</span>
+          </div>
+          <input type="text" id="admin-ann-title" class="player-name-input profile-text-input" maxlength="60" placeholder="例：v1.7 アップデートのお知らせ" autocomplete="off">
+        </div>
+
+        <div class="profile-field">
+          <div class="profile-field-head">
+            <label for="admin-ann-body" class="profile-field-label">本文</label>
+            <span class="player-name-meta" id="admin-ann-body-count">0 / 200文字</span>
+          </div>
+          <textarea id="admin-ann-body" class="kifu-textarea feedback-textarea" rows="3" maxlength="200" placeholder="全ユーザーの通知センターへ配信されるメッセージを入力（最大200文字）"></textarea>
+        </div>
+
+        <div class="profile-field">
+          <div class="profile-field-head">
+            <label for="admin-ann-tab" class="profile-field-label">タップ時の遷移先タブ（任意）</label>
+          </div>
+          <select id="admin-ann-tab" class="ctrl-select">
+            <option value="">遷移なし</option>
+            <option value="home">ホーム</option>
+            <option value="lesson">授業</option>
+            <option value="practice">問題</option>
+            <option value="play">対戦</option>
+            <option value="lab">検討室</option>
+            <option value="friends">フレンド</option>
+            <option value="glossary">用語集</option>
+            <option value="records">マイページ</option>
+            <option value="settings">設定</option>
+            <option value="help">ヘルプ</option>
+          </select>
+        </div>
+
+        <div class="control-row" style="margin-bottom:0;">
+          <button type="button" class="btn btn-primary" id="btn-admin-ann-send">配信する</button>
+        </div>
+        <div class="status-box" id="admin-ann-status" style="display:none;margin-top:10px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>配信済みのお知らせ一覧</span>
+          <span class="version-badge" id="admin-ann-count">0件</span>
+        </div>
+        <div class="admin-ann-list" id="admin-ann-list"></div>
+        <div class="status-box" id="admin-ann-empty" style="display:none;">配信済みのお知らせはまだありません。</div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- アプリ化（ホーム画面に追加）チュートリアルモーダル -->
@@ -2078,6 +2261,7 @@
 <script src="kifu-lab.js"></script>
 <script src="achievements.js"></script>
 <script src="notifications-feedback.js"></script>
+<script src="admin.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

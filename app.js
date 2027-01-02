@@ -1421,7 +1421,7 @@ const ProfileApp = {
 
 /* -------------------- タブ・サブページ遷移制御 -------------------- */
 const MAIN_TABS = new Set(["home", "lesson", "practice", "play"]);
-const SUB_TABS = new Set(["glossary", "records", "friends", "settings", "help", "lab"]);
+const SUB_TABS = new Set(["glossary", "records", "friends", "settings", "help", "lab", "admin"]);
 let lastMainTab = "home";
 let currentActiveTab = "home";
 
@@ -1458,7 +1458,16 @@ function updateDrawerActiveState() {
 }
 
 function switchTab(target) {
-  const safeTarget = (MAIN_TABS.has(target) || SUB_TABS.has(target)) ? target : "home";
+  let safeTarget = (MAIN_TABS.has(target) || SUB_TABS.has(target)) ? target : "home";
+  if (safeTarget === "admin") {
+    const canOpenAdmin = typeof AdminApp !== "undefined" && typeof AdminApp.isAdmin === "function" && AdminApp.isAdmin();
+    if (!canOpenAdmin) {
+      if (typeof AdminApp !== "undefined" && typeof AdminApp.refreshAccess === "function") {
+        AdminApp.refreshAccess();
+      }
+      safeTarget = "home";
+    }
+  }
   if (currentActiveTab === "lab" && safeTarget !== "lab" && typeof LabApp !== "undefined") {
     LabApp.stopAutoPlay();
   }
@@ -1505,6 +1514,10 @@ function switchTab(target) {
       requestAnimationFrame(() => {
         TutorialApp.startFeatureGuide("lab", false);
       });
+    }
+  } else if (safeTarget === "admin") {
+    if (typeof AdminApp !== "undefined" && typeof AdminApp.onOpen === "function") {
+      AdminApp.onOpen();
     }
   }
 }
@@ -3278,8 +3291,14 @@ if (typeof AchievementsApp !== "undefined") {
   AchievementsApp.init();
 }
 BookPanelUI.init();
+if (typeof AdminApp !== "undefined") {
+  AdminApp.init();
+}
 if (typeof CloudSync !== "undefined") {
   CloudSync.init();
+}
+if (typeof AdminApp !== "undefined") {
+  AdminApp.refreshAccess();
 }
 switchTab("home");
 if (typeof TutorialApp !== "undefined") {

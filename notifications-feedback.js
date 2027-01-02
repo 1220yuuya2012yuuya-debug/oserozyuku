@@ -82,6 +82,7 @@ const NotificationCenter = {
     this.bindIntegrationHooks();
     this.renderBadge();
     this.renderList();
+    this.fetchRemoteAnnouncements();
   },
 
   load() {
@@ -168,6 +169,51 @@ const NotificationCenter = {
     if (added) {
       this.items = this.items.slice(0, this.MAX_ITEMS);
       this.save();
+    }
+  },
+
+  /* オンライン時：Firestore announcements の最新10件を未取り込み分のみ自動取り込み */
+  async fetchRemoteAnnouncements() {
+    try {
+      if (typeof CloudSync === "undefined" || !CloudSync.isAvailable() || !CloudSync.db) {
+        return;
+      }
+
+      const snap = await CloudSync.db
+        .collection("announcements")
+        .orderBy("createdAt", "desc")
+        .limit(10)
+        .get();
+
+      if (!snap || snap.empty) return;
+
+      const fetched = [];
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        const title = typeof d.title === "string" ? d.title.trim() : "";
+        if (!title) return;
+        fetched.push({
+          key: "remote_ann_" + doc.id,
+          title,
+          body: typeof d.body === "string" ? d.body.trim() : "",
+          actionTab: typeof d.actionTab === "string" ? d.actionTab : ""
+        });
+      });
+
+      // 新しいお知らせが一番上に来るよう古い順で push する
+      for (let i = fetched.length - 1; i >= 0; i--) {
+        const ann = fetched[i];
+        if (this.seenAnnIds.has(ann.key)) continue;
+        this.seenAnnIds.add(ann.key);
+        this.push({
+          type: "announcement",
+          title: ann.title,
+          body: ann.body,
+          actionTab: ann.actionTab
+        });
+      }
+    } catch (e) {
+      // オフライン・権限エラー・通信失敗時は静かにスキップ
     }
   },
 
