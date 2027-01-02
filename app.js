@@ -1421,7 +1421,7 @@ const ProfileApp = {
 
 /* -------------------- タブ・サブページ遷移制御 -------------------- */
 const MAIN_TABS = new Set(["home", "lesson", "practice", "play"]);
-const SUB_TABS = new Set(["glossary", "records", "settings"]);
+const SUB_TABS = new Set(["glossary", "records", "settings", "help"]);
 let lastMainTab = "home";
 let currentActiveTab = "home";
 
@@ -2921,7 +2921,6 @@ GlossaryUI.init();
 GlossaryPageApp.init();
 RecordsApp.init();
 DrawerUI.init();
-PwaGuideUI.init();
 ProfileApp.init();
 SettingsApp.init();
 PlayApp.init();
@@ -2934,6 +2933,9 @@ if (typeof CloudSync !== "undefined") {
   CloudSync.init();
 }
 switchTab("home");
+if (typeof TutorialApp !== "undefined") {
+  TutorialApp.init();
+}
 
 if (window.location.protocol !== "file:" && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {

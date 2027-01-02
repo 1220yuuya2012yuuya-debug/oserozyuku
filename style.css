@@ -5645,3 +5645,602 @@ body.pwa-modal-open {
     text-align: center;
   }
 }
+
+/* ==================== 授業画面（#lesson-view-unit）スマホ最適化：縦持ち固定＆横持ち2カラム ==================== */
+
+/* 1. スマホ縦持ち：上＝コンパクト盤面sticky固定／下＝会話スクロール */
+@media (max-width: 768px) and (orientation: portrait) {
+  #lesson-view-unit .lesson-subbar {
+    padding: 5px 9px;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  #lesson-view-unit .lesson-subbar-title {
+    font-size: 0.82rem;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) {
+    gap: 8px;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) #unit-left-col {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--bg-main);
+    padding: 4px 0 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #lesson-view-unit .board-wrap {
+    width: min(66vw, 256px);
+    max-width: min(66vw, 256px);
+    margin: 0 auto;
+    padding: 4px 6px 6px 4px;
+  }
+
+  #lesson-view-unit .board-grid-outer {
+    grid-template-columns: 13px minmax(0, 1fr);
+    grid-template-rows: 13px auto;
+    gap: 2px;
+  }
+
+  #lesson-view-unit .col-labels,
+  #lesson-view-unit .row-labels {
+    font-size: 0.6rem;
+    line-height: 1;
+  }
+
+  #lesson-view-unit .cell.hint-cell,
+  #lesson-view-unit .cell.good-mark,
+  #lesson-view-unit .cell.bad-mark,
+  #lesson-view-unit .cell.threat-mark {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  #lesson-view-unit .cell.hint-cell {
+    box-shadow: inset 0 0 0 2px #38bdf8;
+  }
+
+  #lesson-view-unit .cell.good-mark {
+    box-shadow: inset 0 0 0 2px #34d399;
+  }
+
+  #lesson-view-unit .cell.bad-mark {
+    box-shadow: inset 0 0 0 2px #ef4444;
+  }
+
+  #lesson-view-unit .cell.threat-mark {
+    box-shadow: inset 0 0 0 2px #f43f5e;
+  }
+
+  #lesson-view-unit .board-history-bar {
+    margin-top: 4px;
+    gap: 6px;
+  }
+
+  #lesson-view-unit .board-history-btn {
+    min-width: 78px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+  }
+
+  #lesson-view-unit .lesson-board-bar {
+    margin-top: 4px;
+    gap: 6px;
+  }
+
+  #lesson-view-unit .lesson-mob-label {
+    font-size: 0.72rem;
+  }
+
+  #lesson-view-unit #btn-unit-board-reset {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+  }
+
+  #lesson-view-unit #unit-board-feedback {
+    margin-top: 4px !important;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    min-height: 28px;
+  }
+
+  /* 盤面あり時は二重スクロールを避け、下の会話カード全体が自然にスクロールできるようにする */
+  #lesson-view-unit #unit-two-col:not(.single-col) .dialogue-list {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+/* 2. スマホ横持ち：自動で左右2カラム表示（左＝盤面固定／右＝会話独立スクロール） */
+@media (max-width: 960px) and (max-height: 540px) and (orientation: landscape) {
+  header {
+    padding: 4px 12px;
+    min-height: 38px;
+  }
+
+  main {
+    margin-top: 6px;
+    padding: 0 12px 12px;
+  }
+
+  #lesson-view-unit .lesson-subbar {
+    padding: 4px 10px;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  #lesson-view-unit .lesson-subbar-title {
+    font-size: 0.82rem;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) {
+    grid-template-columns: minmax(220px, auto) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) #unit-left-col {
+    position: sticky;
+    top: 4px;
+    z-index: 20;
+    background: var(--bg-main);
+    align-self: start;
+  }
+
+  #lesson-view-unit .board-wrap {
+    width: min(58vh, 260px);
+    width: min(58dvh, 260px);
+    max-width: min(58vh, 260px);
+    max-width: min(58dvh, 260px);
+    margin: 0 auto;
+    padding: 4px 6px 6px 4px;
+  }
+
+  #lesson-view-unit .board-grid-outer {
+    grid-template-columns: 13px minmax(0, 1fr);
+    grid-template-rows: 13px auto;
+    gap: 2px;
+  }
+
+  #lesson-view-unit .col-labels,
+  #lesson-view-unit .row-labels {
+    font-size: 0.6rem;
+    line-height: 1;
+  }
+
+  #lesson-view-unit .board-history-bar {
+    margin-top: 4px;
+    gap: 5px;
+  }
+
+  #lesson-view-unit .board-history-btn {
+    min-width: 74px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+  }
+
+  #lesson-view-unit .lesson-board-bar {
+    margin-top: 4px;
+    gap: 5px;
+  }
+
+  #lesson-view-unit .lesson-mob-label {
+    font-size: 0.7rem;
+  }
+
+  #lesson-view-unit #btn-unit-board-reset {
+    padding: 3px 7px;
+    font-size: 0.7rem;
+  }
+
+  #lesson-view-unit #unit-board-feedback {
+    margin-top: 4px !important;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    line-height: 1.38;
+    min-height: 28px;
+    max-width: min(58vh, 260px);
+    max-width: min(58dvh, 260px);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) > .panel {
+    padding: 10px 12px;
+    max-height: calc(100vh - 92px);
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) .slide-meta-row {
+    margin-bottom: 6px;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) .slide-card {
+    min-height: auto;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) .dialogue-list {
+    max-height: none;
+    overflow-y: visible;
+    gap: 8px;
+  }
+
+  #lesson-view-unit #unit-two-col:not(.single-col) .slide-nav-row {
+    margin-top: 8px;
+    gap: 6px;
+  }
+}
+
+/* ==================== 初回チュートリアルモーダル（ステップ1〜3） ==================== */
+body.tutorial-modal-open {
+  overflow: hidden;
+}
+
+.tutorial-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-bg);
+  z-index: 1600;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.tutorial-modal-overlay.is-open {
+  display: flex;
+}
+
+.tutorial-modal-dialog {
+  width: min(540px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tutorial-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.tutorial-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tutorial-modal-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+
+.tutorial-skip-btn {
+  flex-shrink: 0;
+  color: var(--text-sub);
+}
+
+.tutorial-modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tutorial-dialogue-list {
+  max-height: none;
+  overflow-y: visible;
+  padding: 2px 2px 4px;
+}
+
+.tutorial-step-lead {
+  font-size: 0.88rem;
+  color: var(--text-sub);
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+
+.tutorial-name-card {
+  margin-bottom: 0;
+}
+
+.tutorial-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.tutorial-auth-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tutorial-auth-local-btn {
+  width: 100%;
+  text-align: center;
+  color: var(--text-sub);
+}
+
+.tutorial-auth-note {
+  font-size: 0.78rem;
+  color: var(--text-sub);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+.tutorial-modal-foot {
+  padding: 11px 16px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ==================== ステップ4：コーチマークツアー（スポットライト＆吹き出し） ==================== */
+.tutorial-tour-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1610;
+  display: none;
+  background: transparent;
+}
+
+.tutorial-tour-backdrop.is-open {
+  display: block;
+}
+
+.tutorial-spotlight {
+  position: fixed;
+  z-index: 1615;
+  display: none;
+  border-radius: 12px;
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 0 0 9999px var(--overlay-bg);
+  pointer-events: none;
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.tutorial-spotlight.is-open {
+  display: block;
+}
+
+.tutorial-popover {
+  position: fixed;
+  z-index: 1620;
+  display: none;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.tutorial-popover.is-open {
+  display: block;
+}
+
+.tutorial-popover-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--bg-panel);
+  border-left: 2px solid var(--accent);
+  border-top: 2px solid var(--accent);
+  transform: translateX(-50%) rotate(45deg);
+  display: none;
+}
+
+.tutorial-popover.is-below .tutorial-popover-arrow {
+  display: block;
+  top: -8px;
+}
+
+.tutorial-popover.is-above .tutorial-popover-arrow {
+  display: block;
+  bottom: -8px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.tutorial-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tutorial-popover-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 4px;
+  line-height: 1.35;
+}
+
+.tutorial-popover-body {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  margin-bottom: 11px;
+}
+
+.tutorial-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ==================== ヘルプ画面（#tab-help） ==================== */
+.help-section {
+  margin-bottom: 16px;
+}
+
+.help-action-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.help-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-faq-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.help-faq-item[open] {
+  border-color: var(--accent-soft-border);
+}
+
+.help-faq-summary {
+  list-style: none;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.help-faq-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-faq-summary::after {
+  content: "▸";
+  font-size: 0.82rem;
+  color: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.help-faq-item[open] .help-faq-summary {
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-text);
+  border-bottom: 1px solid var(--border);
+}
+
+.help-faq-item[open] .help-faq-summary::after {
+  content: "▾";
+  color: var(--accent-soft-text);
+}
+
+.help-faq-body {
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--text-main);
+  background: var(--bg-panel);
+}
+
+.help-faq-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+@media (max-width: 600px) {
+  .tutorial-modal-overlay {
+    padding: 10px;
+  }
+
+  .tutorial-modal-dialog {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .tutorial-modal-head {
+    padding: 10px 12px;
+  }
+
+  .tutorial-modal-title {
+    font-size: 0.92rem;
+  }
+
+  .tutorial-modal-body {
+    padding: 12px;
+  }
+
+  .tutorial-modal-foot {
+    padding: 10px 12px;
+  }
+
+  .tutorial-popover {
+    padding: 11px 12px;
+  }
+
+  .tutorial-popover-title {
+    font-size: 0.9rem;
+  }
+
+  .tutorial-popover-body {
+    font-size: 0.81rem;
+  }
+
+  .help-action-grid {
+    flex-direction: column;
+  }
+
+  .help-action-grid .btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .help-faq-summary {
+    padding: 11px 12px;
+    font-size: 0.86rem;
+  }
+
+  .help-faq-body {
+    padding: 10px 12px;
+    font-size: 0.83rem;
+  }
+}

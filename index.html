@@ -118,6 +118,14 @@
       </svg>
       <span>設定</span>
     </button>
+    <button type="button" class="drawer-item" data-drawer-tab="help">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      <span>ヘルプ</span>
+    </button>
 
     <hr class="drawer-divider" id="drawer-pwa-divider">
 
@@ -1238,6 +1246,80 @@
       <div class="status-box" id="settings-reset-msg" style="display:none;margin-top:12px;"></div>
     </div>
   </section>
+
+  <!-- ==================== MENU 4: ヘルプ（#tab-help） ==================== -->
+  <section id="tab-help" class="tab-panel" aria-label="ヘルプ">
+    <div class="settings-header subpage-header">
+      <div class="subpage-header-text">
+        <h2 class="settings-title">ヘルプ・使い方ガイド</h2>
+        <p class="settings-lead">チュートリアルの再表示や、アプリの機能・よくある質問を確認できます。</p>
+      </div>
+      <button type="button" class="subpage-close-btn" data-subpage-close aria-label="閉じて前の画面に戻る" title="閉じる">×</button>
+    </div>
+
+    <!-- 1. チュートリアルをもう一度見るカード -->
+    <div class="panel help-section">
+      <div class="panel-title">
+        <span>チュートリアルをもう一度見る</span>
+      </div>
+      <p class="settings-desc">初回ガイドやホーム画面の使い方ツアーをいつでも見直せます。</p>
+      <div class="help-action-grid">
+        <button type="button" class="btn btn-primary" id="btn-help-replay-full">プロローグから最初から見る</button>
+        <button type="button" class="btn" id="btn-help-replay-tour">使い方ポップアップだけ見る</button>
+        <button type="button" class="btn" id="btn-help-pwa-guide">ホーム画面に追加（アプリ化）の方法を見る</button>
+      </div>
+    </div>
+
+    <!-- 2. よくある質問・機能ガイド（アコーディオン） -->
+    <div class="panel help-section">
+      <div class="panel-title">
+        <span>よくある質問・機能ガイド</span>
+      </div>
+      <div class="help-faq-list">
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. どうやって進めるのがおすすめ？</summary>
+          <div class="help-faq-body">
+            まずは <strong>STEP 1（授業）→ STEP 2（問題）→ STEP 3（球児との練習試合）</strong> の順に進めるのがおすすめです。授業で基本の考え方を学び、問題で手を動かして定着させ、練習試合で実戦感覚をつかめます。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. ゲスト利用・未ログインとログインの違いは？</summary>
+          <div class="help-faq-body">
+            未ログインでも学習進捗やCPU戦績はこの端末に自動保存されます。Googleやメールでログインするとクラウドに同期され、別端末でもデータを引き継げます。ゲスト利用から始めた場合も、あとからマイページの「アカウント・クラウド同期」でそのまま引き継ぎ連携できます。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. 友達とオンライン対戦するには？</summary>
+          <div class="help-faq-body">
+            「対戦」タブの <strong>友達と対戦</strong> から「部屋を作る」でパーティコードを発行し、友達に伝えて参加してもらうだけで対戦できます。ログインしてフレンド登録しておけば、マイページのフレンド一覧からコード入力なしで直接招待もできます。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. 対戦画面の「開放度」「Book」「参考値」って何？</summary>
+          <div class="help-faq-body">
+            <strong>開放度</strong>は返した石の周りにどれだけ空きマスがあるかの指標で、数値が小さいほど相手に打たれにくい良い手（中割り）になりやすいです。<strong>Book</strong>は設定画面でローカルの <code>book.dat</code>（Edax互換）を読み込んだときに表示される定石評価値、<strong>参考値</strong>はBook未登録の局面で内蔵AIが計算する目安スコアです。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. スマホで盤面と会話を見やすくするには？</summary>
+          <div class="help-faq-body">
+            授業画面はスマホの向きに合わせて自動最適化されます。<strong>縦持ち</strong>では上部に盤面が固定されたまま下の会話をスクロールでき、<strong>横持ち</strong>にすると左に盤面・右に会話の2カラム表示になります。
+          </div>
+        </details>
+
+        <details class="help-faq-item">
+          <summary class="help-faq-summary">Q. オフラインでも使える？</summary>
+          <div class="help-faq-body">
+            授業・問題・次の一手ドリル・CPU対戦・用語集などの基本機能はすべてオフライン（<code>file://</code> 直開き含む）で動作します。クラウド同期・フレンド機能・友達とのオンライン対戦のみインターネット接続が必要です。
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- アプリ化（ホーム画面に追加）チュートリアルモーダル -->
@@ -1301,6 +1383,111 @@
   </div>
 </div>
 
+<!-- 初回チュートリアルモーダル（ステップ1〜3） -->
+<div class="tutorial-modal-overlay" id="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-modal-title" aria-hidden="true">
+  <div class="tutorial-modal-dialog">
+    <div class="tutorial-modal-head">
+      <div class="tutorial-modal-head-left">
+        <span class="version-badge" id="tutorial-step-badge">STEP 1 / 4</span>
+        <h2 class="tutorial-modal-title" id="tutorial-modal-title">ようこそ！オセロ塾へ</h2>
+      </div>
+      <button type="button" class="btn btn-sm tutorial-skip-btn" id="btn-tutorial-skip">スキップ</button>
+    </div>
+
+    <div class="tutorial-modal-body" id="tutorial-modal-body">
+      <!-- ステップ1：プロローグ -->
+      <div id="tutorial-step-1">
+        <div class="dialogue-list tutorial-dialogue-list">
+          <div class="dialogue-row is-shota">
+            <span class="dialogue-avatar is-shota" aria-hidden="true">翔</span>
+            <div class="dialogue-content">
+              <div class="dialogue-speaker">翔太</div>
+              <div class="dialogue-bubble">テルさん！こないだ友達にオセロでボロ負けしてさ…「石をたくさん取れば勝てる」と思ってたのに全然ダメだったんだよ！</div>
+            </div>
+          </div>
+          <div class="dialogue-row is-teruaki">
+            <span class="dialogue-avatar is-teruaki" aria-hidden="true">輝</span>
+            <div class="dialogue-content">
+              <div class="dialogue-speaker">輝明</div>
+              <div class="dialogue-bubble">ははっ、それオセロあるあるやな！実はオセロって、序盤に石を取りすぎると逆に負けるゲームなんやで。</div>
+            </div>
+          </div>
+          <div class="dialogue-row is-shota">
+            <span class="dialogue-avatar is-shota" aria-hidden="true">翔</span>
+            <div class="dialogue-content">
+              <div class="dialogue-speaker">翔太</div>
+              <div class="dialogue-bubble">えっ、そうなの！？じゃあどうすれば強くなれるんだよ！</div>
+            </div>
+          </div>
+          <div class="dialogue-row is-teruaki">
+            <span class="dialogue-avatar is-teruaki" aria-hidden="true">輝</span>
+            <div class="dialogue-content">
+              <div class="dialogue-speaker">輝明</div>
+              <div class="dialogue-bubble">よし、ほな俺が基礎から順番に教えたるわ！「授業→問題→球児との練習試合」の3ステップでいけば、初心者から一気に脱出できるで！</div>
+            </div>
+          </div>
+          <div class="dialogue-row is-shota">
+            <span class="dialogue-avatar is-shota" aria-hidden="true">翔</span>
+            <div class="dialogue-content">
+              <div class="dialogue-speaker">翔太</div>
+              <div class="dialogue-bubble">おおっ、頼もしい！よし、君も一緒にオセロをマスターしようぜ！</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ステップ2：プレイヤー名設定 -->
+      <div id="tutorial-step-2" style="display:none;">
+        <p class="tutorial-step-lead">対戦やマイページで表示されるプレイヤー名を設定できます（あとからマイページでいつでも変更できます）。</p>
+        <div class="card tutorial-name-card">
+          <div class="profile-field-head">
+            <label for="tutorial-name-input" class="profile-field-label">プレイヤー名</label>
+            <span class="player-name-meta" id="tutorial-name-count">0 / 12文字</span>
+          </div>
+          <input type="text" id="tutorial-name-input" class="player-name-input profile-text-input" maxlength="12" placeholder="あなた（未入力でもOK）" autocomplete="off" aria-label="プレイヤー名">
+          <div class="profile-field-hint">最大12文字。未入力のまま進めば「あなた」として設定されます。</div>
+          <div class="player-name-error" id="tutorial-name-error" role="alert" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- ステップ3：ログイン／ゲスト選択 -->
+      <div id="tutorial-step-3" style="display:none;">
+        <p class="tutorial-step-lead">ログインすると、学習進捗やCPU対戦の戦績をクラウドに保存して別端末でも引き継げます。</p>
+        <div class="status-box" id="tutorial-auth-status" style="display:none;margin-bottom:10px;"></div>
+        <div class="status-box" id="tutorial-auth-msg" style="display:none;margin-bottom:10px;"></div>
+        <div class="tutorial-auth-actions" id="tutorial-auth-actions">
+          <button type="button" class="btn btn-primary tutorial-auth-btn" id="btn-tutorial-google">Googleでログイン</button>
+          <button type="button" class="btn tutorial-auth-btn" id="btn-tutorial-guest">あとでやる（ゲストとして始める）</button>
+          <button type="button" class="btn btn-sm tutorial-auth-local-btn" id="btn-tutorial-local">ログインせずローカル保存のまま進む</button>
+          <p class="tutorial-auth-note">※ゲストやローカル保存で始めても、あとからマイページでいつでもGoogleやメールへ連携・ログインできます。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="tutorial-modal-foot">
+      <button type="button" class="btn" id="btn-tutorial-prev">← 戻る</button>
+      <button type="button" class="btn btn-primary" id="btn-tutorial-next">次へ →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ステップ4：ちっちゃなポップアップツアー（コーチマーク） -->
+<div class="tutorial-tour-backdrop" id="tutorial-tour-backdrop" aria-hidden="true"></div>
+<div class="tutorial-spotlight" id="tutorial-spotlight" aria-hidden="true"></div>
+<div class="tutorial-popover" id="tutorial-popover" role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-hidden="true">
+  <div class="tutorial-popover-arrow" id="tutorial-popover-arrow" aria-hidden="true"></div>
+  <div class="tutorial-popover-head">
+    <span class="version-badge" id="tour-step-count">1 / 5</span>
+    <button type="button" class="btn btn-sm tutorial-skip-btn" id="btn-tour-skip">スキップ</button>
+  </div>
+  <div class="tutorial-popover-title" id="tour-title"></div>
+  <p class="tutorial-popover-body" id="tour-body"></p>
+  <div class="tutorial-popover-foot">
+    <button type="button" class="btn btn-sm" id="btn-tour-prev">← 戻る</button>
+    <button type="button" class="btn btn-primary btn-sm" id="btn-tour-next">次へ →</button>
+  </div>
+</div>
+
 <script src="data-common.js"></script>
 <script src="data-block1.js"></script>
 <script src="data-block2.js"></script>
@@ -1317,6 +1504,7 @@
 <script src="engine.js"></script>
 <script src="lesson-ui.js"></script>
 <script src="online.js"></script>
+<script src="tutorial.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

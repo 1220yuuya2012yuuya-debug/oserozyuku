@@ -1,7 +1,7 @@
 /* ============================================================================
    SERVICE WORKER（Network-First・同一オリジン限定キャッシュ）
    ============================================================================ */
-const CACHE_NAME = "othello-app-v1";
+const CACHE_NAME = "othello-app-v2";
 
 const PRECACHE_ASSETS = [
   "./",
@@ -21,6 +21,7 @@ const PRECACHE_ASSETS = [
   "./engine.js",
   "./lesson-ui.js",
   "./online.js",
+  "./tutorial.js",
   "./app.js"
 ];
 
